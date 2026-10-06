@@ -153,7 +153,7 @@ const materialUpdateSchema = materialSchema.extend({
 
 export async function updateMaterial(data: unknown) {
   const session = await getSession();
-  if (!session || session.role !== "SUPERADMIN") {
+  if (!session) {
     return { error: "Unauthorized" };
   }
 
@@ -162,12 +162,19 @@ export async function updateMaterial(data: unknown) {
     return { error: "Invalid data.", fieldErrors: parsed.error.flatten().fieldErrors };
   }
 
-  const driveFileId = extractDriveId(parsed.data.driveUrl);
-  if (!driveFileId) {
-    return { error: "Could not parse Google Drive URL." };
-  }
-
   try {
+    const material = await prisma.material.findUnique({ where: { id: parsed.data.id } });
+    if (!material) return { error: "Material topilmadi" };
+
+    if (session.role !== "SUPERADMIN" && material.uploadedById !== session.userId) {
+      return { error: "Siz faqat o'zingiz yuklagan materialni tahrirlay olasiz." };
+    }
+
+    const driveFileId = extractDriveId(parsed.data.driveUrl);
+    if (!driveFileId) {
+      return { error: "Could not parse Google Drive URL." };
+    }
+
     await prisma.material.update({
       where: { id: parsed.data.id },
       data: {

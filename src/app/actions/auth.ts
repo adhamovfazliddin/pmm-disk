@@ -13,17 +13,17 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-// Oddiy xotira asosidagi IP Rate Limiter
-const ipLoginAttempts = new Map<string, { count: number; lockedUntil: number }>();
-
 export async function login(prevState: unknown, formData: FormData) {
   const headersList = await headers();
   const ip = headersList.get("x-forwarded-for") || "unknown";
   
-  const now = Date.now();
-  const ipRecord = ipLoginAttempts.get(ip);
-  if (ipRecord && ipRecord.lockedUntil > now) {
-    const minutesLeft = Math.ceil((ipRecord.lockedUntil - now) / 60000);
+  const now = new Date();
+  
+  // DB dan RateLimit yozuvini tekshiramiz
+  let ipRecord = await prisma.rateLimit.findUnique({ where: { ip } });
+  
+  if (ipRecord && ipRecord.lockedUntil && ipRecord.lockedUntil > now) {
+    const minutesLeft = Math.ceil((ipRecord.lockedUntil.getTime() - now.getTime()) / 60000);
     return { error: `Ushbu IP orqali juda ko'p urinishlar bo'ldi. Iltimos, ${minutesLeft} daqiqadan so'ng qayta urinib ko'ring.` };
   }
 
@@ -39,34 +39,42 @@ export async function login(prevState: unknown, formData: FormData) {
     where: { email: parsed.data.email },
   });
 
-  if (!user || !user.isActive) {
-    // Increment IP rate limit
-    const currentIpRecord = ipLoginAttempts.get(ip) || { count: 0, lockedUntil: 0 };
-    currentIpRecord.count += 1;
-    if (currentIpRecord.count >= 5) {
-      currentIpRecord.lockedUntil = now + 15 * 60 * 1000;
-    }
-    ipLoginAttempts.set(ip, currentIpRecord);
+  const handleFailedAttempt = async () => {
+    let newCount = 1;
+    let newLockedUntil = null;
     
+    if (ipRecord) {
+      newCount = ipRecord.count + 1;
+      if (newCount >= 5) {
+        newLockedUntil = new Date(now.getTime() + 15 * 60 * 1000); // 15 daqiqa qulf
+      }
+      await prisma.rateLimit.update({
+        where: { ip },
+        data: { count: newCount, lockedUntil: newLockedUntil }
+      });
+    } else {
+      await prisma.rateLimit.create({
+        data: { ip, count: newCount }
+      });
+    }
+  };
+
+  if (!user || !user.isActive) {
+    await handleFailedAttempt();
     return { error: "Login yoki parol xato, yoxud hisob o'chirilgan." };
   }
 
   const validPassword = await bcrypt.compare(parsed.data.password, user.password);
   
   if (!validPassword) {
-    // Increment IP rate limit
-    const currentIpRecord = ipLoginAttempts.get(ip) || { count: 0, lockedUntil: 0 };
-    currentIpRecord.count += 1;
-    if (currentIpRecord.count >= 5) {
-      currentIpRecord.lockedUntil = now + 15 * 60 * 1000;
-    }
-    ipLoginAttempts.set(ip, currentIpRecord);
-    
+    await handleFailedAttempt();
     return { error: "Login yoki parol xato." };
   }
 
   // Muvaffaqiyatli kirish - IP urinishlarini tozalash
-  ipLoginAttempts.delete(ip);
+  if (ipRecord) {
+    await prisma.rateLimit.delete({ where: { ip } });
+  }
   
   await prisma.user.update({
     where: { id: user.id },
