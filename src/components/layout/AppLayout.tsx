@@ -3,7 +3,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { LogOut, LayoutDashboard, Users, FileText, Sun, Moon, Settings, Building, BookOpen, Library, Link2 } from "lucide-react";
+import { LogOut, LayoutDashboard, Users, FileText, Sun, Moon, Settings, Building, BookOpen, Library, Link2, Package } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import { useLanguage } from "@/lib/i18n";
 import { useTheme } from "next-themes";
@@ -24,6 +24,7 @@ export default function AppLayout({ children, role, email, name, department, pen
     { href: "/admin/materials/pending", icon: FileText, label: t('pendingMaterialsTitle') || "Kutilayotganlar", badge: pendingCount },
     { href: "/admin/resources", icon: BookOpen, label: t('resources') },
     { href: "/admin/library", icon: Library, label: t('library') },
+    { href: "/admin/inventory", icon: Package, label: "Inventarizatsiya" },
     { href: "/admin/contact", icon: Users, label: t('contact') },
     { href: "/admin/settings", icon: Settings, label: t('settings') },
   ];

@@ -232,3 +232,60 @@ model RateLimit {
   updatedAt   DateTime  @updatedAt
 }
 
+// Kategoriyalar
+model DeviceCategory {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  devices   Device[]
+}
+
+// Bino
+model Building {
+  id          String   @id @default(cuid())
+  name        String
+  address     String?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  rooms       Room[]
+
+  @@index([name])
+}
+
+// Xona
+model Room {
+  id          String   @id @default(cuid())
+  name        String
+  floor       Int?
+  description String?
+  responsiblePerson String? // Mas'ul shaxs (Javobgar)
+  buildingId  String
+  building    Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  devices     Device[]
+
+  @@index([buildingId])
+}
+
+// Qurilma
+model Device {
+  id             String         @id @default(cuid())
+  name           String
+  model          String?
+  serialNumber   String?
+  inventoryCode  String?
+  specifications String?
+  description    String?
+  purchaseDate   DateTime?
+  categoryId     String
+  category       DeviceCategory @relation(fields: [categoryId], references: [id])
+  roomId         String?
+  room           Room?          @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([categoryId])
+  @@index([roomId])
+}

@@ -1,0 +1,1299 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { useLanguage } from "@/lib/i18n";
+import { Plus, Edit, Trash2, Search, Download, Upload, Package, Building, DoorOpen, Laptop, Settings, X, Layers, ChevronDown, ChevronRight } from "lucide-react";
+import { toast } from "sonner";
+import { 
+  createCategory, deleteCategory, updateCategory, seedDefaultCategories,
+  createBuilding, updateBuilding, deleteBuilding,
+  createRoom, updateRoom, deleteRoom,
+  createDevice, updateDevice, deleteDevice, bulkMoveDevices, bulkImportDevices
+} from "@/app/actions/inventory";
+import Modal from "@/components/ui/Modal";
+
+type Tab = "overview" | "buildings" | "rooms" | "devices" | "categories";
+
+type BulkDeviceRow = {
+  categoryId: string;
+  name: string;
+  model: string;
+  quantity: number;
+  specifications: string;
+};
+
+const emptyBulkRow = (): BulkDeviceRow => ({
+  categoryId: "", name: "", model: "", quantity: 1, specifications: ""
+});
+
+export default function InventoryClient({ 
+  initialCategories, 
+  initialBuildings, 
+  initialRooms, 
+  initialDevices 
+}: any) {
+  const { t } = useLanguage();
+  
+  // Tab state ni saqlab qolish
+  const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const [isMounted, setIsMounted] = useState(false);
+  
+  useEffect(() => {
+    const savedTab = sessionStorage.getItem("inventoryActiveTab") as Tab;
+    if (savedTab) setActiveTab(savedTab);
+    setIsMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (isMounted) {
+      sessionStorage.setItem("inventoryActiveTab", activeTab);
+    }
+  }, [activeTab, isMounted]);
+  
+  // State variables for data
+  const [categories, setCategories] = useState(initialCategories);
+  const [buildings, setBuildings] = useState(initialBuildings);
+  const [rooms, setRooms] = useState(initialRooms);
+  const [devices, setDevices] = useState(initialDevices);
+  
+  // Modals
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [isBuildingModalOpen, setIsBuildingModalOpen] = useState(false);
+  const [isRoomModalOpen, setIsRoomModalOpen] = useState(false);
+  const [isDeviceModalOpen, setIsDeviceModalOpen] = useState(false);
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [isBulkMoveModalOpen, setIsBulkMoveModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+
+  // Bulk Move State
+  const [selectedDeviceIds, setSelectedDeviceIds] = useState<string[]>([]);
+  const [bulkMoveTargetRoomId, setBulkMoveTargetRoomId] = useState("");
+  
+  // Forms
+  const [categoryName, setCategoryName] = useState("");
+  const [buildingData, setBuildingData] = useState({ id: "", name: "", address: "", description: "" });
+  const [roomData, setRoomData] = useState({ id: "", name: "", floor: "", description: "", buildingId: "", responsiblePerson: "" });
+  const [deviceData, setDeviceData] = useState({
+    id: "", name: "", model: "", serialNumber: "", inventoryCode: "", 
+    specifications: "", description: "", categoryId: "", roomId: "", quantity: 1
+  });
+
+  // Bulk Add state
+  const [bulkBuildingId, setBulkBuildingId] = useState("");
+  const [bulkRoomId, setBulkRoomId] = useState("");
+  const [bulkRows, setBulkRows] = useState<BulkDeviceRow[]>([emptyBulkRow()]);
+
+  // Filters
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterCategory, setFilterCategory] = useState("ALL");
+  const [filterBuilding, setFilterBuilding] = useState("ALL");
+  
+  // Accordion state (Qurilmalar guruhlari uchun)
+  const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
+  
+  // Kategoriya tahrirlash state
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+
+  // Loading state
+  const [loading, setLoading] = useState(false);
+
+  // 1. Kategoriyalar bilan ishlash
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    
+    let res;
+    if (editingCategoryId) {
+      res = await updateCategory(editingCategoryId, categoryName);
+    } else {
+      res = await createCategory(categoryName);
+    }
+    
+    setLoading(false);
+    
+    if (res.error) {
+      toast.error(res.error);
+    } else {
+      toast.success(editingCategoryId ? "Kategoriya yangilandi" : "Kategoriya qo'shildi");
+      setCategoryName("");
+      setEditingCategoryId(null);
+      window.location.reload(); // State yangilanishi uchun oson yo'l
+    }
+  };
+
+  const handleCancelEditCategory = () => {
+    setCategoryName("");
+    setEditingCategoryId(null);
+  };
+
+  const handleDeleteCategory = async (id: string) => {
+    if (!confirm("Rostdan ham o'chirmoqchimisiz?")) return;
+    const res = await deleteCategory(id);
+    if (res.error) toast.error(res.error);
+    else {
+      toast.success("Kategoriya o'chirildi");
+      setCategories(categories.filter((c: any) => c.id !== id));
+    }
+  };
+
+  const handleSeedCategories = async () => {
+    setLoading(true);
+    const res = await seedDefaultCategories();
+    setLoading(false);
+    if (res.error) toast.error(res.error);
+    else {
+      toast.success("Standart kategoriyalar qo'shildi! Sahifani yangilang.");
+      window.location.reload();
+    }
+  };
+
+  // 2. Binolar bilan ishlash
+  const handleSaveBuilding = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    let res;
+    if (buildingData.id) {
+      res = await updateBuilding(buildingData.id, buildingData);
+    } else {
+      res = await createBuilding(buildingData);
+    }
+    setLoading(false);
+    
+    if (res.error) {
+      toast.error(res.error);
+    } else {
+      toast.success("Bino saqlandi");
+      window.location.reload();
+    }
+  };
+
+  const handleDeleteBuilding = async (id: string) => {
+    if (!confirm("O'chirishga ishonchingiz komilmi? Undagi barcha xonalar o'chib ketadi!")) return;
+    const res = await deleteBuilding(id);
+    if (res.error) toast.error(res.error);
+    else window.location.reload();
+  };
+
+  // 3. Xonalar bilan ishlash
+  const handleSaveRoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    let res;
+    if (roomData.id) {
+      res = await updateRoom(roomData.id, { ...roomData, floor: roomData.floor ? parseInt(roomData.floor) : null });
+    } else {
+      res = await createRoom({ ...roomData, floor: roomData.floor ? parseInt(roomData.floor) : null });
+    }
+    setLoading(false);
+    
+    if (res.error) {
+      toast.error(res.error);
+    } else {
+      toast.success("Xona saqlandi");
+      window.location.reload();
+    }
+  };
+
+  const handleDeleteRoom = async (id: string) => {
+    if (!confirm("O'chirishga ishonchingiz komilmi?")) return;
+    const res = await deleteRoom(id);
+    if (res.error) toast.error(res.error);
+    else window.location.reload();
+  };
+
+  // 4. Qurilmalar bilan ishlash
+  const handleSaveDevice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    
+    let hasError = false;
+    let errorMsg = "";
+
+    if (deviceData.id) {
+      const res = await updateDevice(deviceData.id, deviceData);
+      if (res.error) {
+        hasError = true;
+        errorMsg = res.error;
+      }
+    } else {
+      // Yangi qo'shishda "soni" (quantity) bo'yicha sikl aylanib bir nechta yaratamiz
+      const qty = Math.max(1, deviceData.quantity || 1);
+      
+      for (let i = 0; i < qty; i++) {
+        // Seriya va inventar raqamlari bittadan ko'p bo'lsa, ularni raqamlash qulayligi (yoki prosta bo'sh qoldirish)
+        const currentData = { ...deviceData };
+        if (qty > 1) {
+          if (currentData.serialNumber) currentData.serialNumber = `${currentData.serialNumber}-${i+1}`;
+          if (currentData.inventoryCode) currentData.inventoryCode = `${currentData.inventoryCode}-${i+1}`;
+        }
+        
+        const res = await createDevice(currentData);
+        if (res.error) {
+          hasError = true;
+          errorMsg = res.error;
+          break; // Xato chiqsa to'xtatamiz
+        }
+      }
+    }
+    
+    setLoading(false);
+    
+    if (hasError) {
+      toast.error(errorMsg || "Xatolik yuz berdi");
+    } else {
+      toast.success(deviceData.id ? "Qurilma saqlandi" : `${deviceData.quantity} ta qurilma muvaffaqiyatli qo'shildi`);
+      window.location.reload();
+    }
+  };
+
+  const handleDeleteDevice = async (id: string) => {
+    if (!confirm("O'chirishga ishonchingiz komilmi?")) return;
+    const res = await deleteDevice(id);
+    if (res.error) toast.error(res.error);
+    else window.location.reload();
+  };
+
+  const toggleDeviceSelection = (id: string) => {
+    setSelectedDeviceIds(prev => 
+      prev.includes(id) ? prev.filter(deviceId => deviceId !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkMoveSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedDeviceIds.length === 0) return toast.error("Qurilmalar tanlanmagan");
+    if (!bulkMoveTargetRoomId) return toast.error("Xona tanlanmagan");
+    
+    setLoading(true);
+    const res = await bulkMoveDevices(selectedDeviceIds, bulkMoveTargetRoomId);
+    setLoading(false);
+    
+    if (res.error) {
+      toast.error(res.error);
+    } else {
+      toast.success(`${selectedDeviceIds.length} ta qurilma ko'chirildi`);
+      window.location.reload();
+    }
+  };
+
+  // 5. Xona bo'yicha ko'p qurilma qo'shish (Bulk Add)
+  const handleBulkSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bulkRoomId) return toast.error("Xona tanlanmagan");
+    
+    const validRows = bulkRows.filter(r => r.categoryId && r.name.trim());
+    if (validRows.length === 0) return toast.error("Kamida bitta qurilma to'ldirilishi shart");
+    
+    setLoading(true);
+    let hasError = false;
+    let totalAdded = 0;
+
+    for (const row of validRows) {
+      const qty = Math.max(1, row.quantity || 1);
+      for (let i = 0; i < qty; i++) {
+        const res = await createDevice({
+          name: row.name,
+          model: row.model,
+          specifications: row.specifications,
+          categoryId: row.categoryId,
+          roomId: bulkRoomId,
+          serialNumber: "",
+          inventoryCode: "",
+          description: "",
+        });
+        if (res.error) { hasError = true; break; }
+        else totalAdded++;
+      }
+      if (hasError) break;
+    }
+
+    setLoading(false);
+    if (hasError) {
+      toast.error("Xatolik yuz berdi. Ba'zi qurilmalar qo'shilmadi.");
+    } else {
+      toast.success(`${totalAdded} ta qurilma muvaffaqiyatli qo'shildi!`);
+      // Reset bulk form
+      setBulkRoomId("");
+      setBulkBuildingId("");
+      setBulkRows([emptyBulkRow()]);
+      setIsBulkModalOpen(false);
+      window.location.reload();
+    }
+  };
+
+  const updateBulkRow = (index: number, field: keyof BulkDeviceRow, value: string | number) => {
+    const updated = [...bulkRows];
+    updated[index] = { ...updated[index], [field]: value };
+    setBulkRows(updated);
+  };
+
+  const addBulkRow = () => setBulkRows([...bulkRows, emptyBulkRow()]);
+  
+  const removeBulkRow = (index: number) => {
+    if (bulkRows.length === 1) return;
+    setBulkRows(bulkRows.filter((_, i) => i !== index));
+  };
+
+  const handleImportCSV = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (event) => {
+      try {
+        const text = event.target?.result as string;
+        // BOM ni olib tashlash
+        const cleanText = text.replace(/^\uFEFF/, '');
+        
+        // CSV ni qatorlarga va ustunlarga ajratish (vergul yoki nuqtali vergul bilan)
+        const lines = cleanText.split(/\r?\n/).filter(line => line.trim());
+        if (lines.length < 2) {
+          return toast.error("CSV fayl bo'sh yoki noto'g'ri formatda");
+        }
+
+        const separator = lines[0].includes(';') ? ';' : ',';
+        const headers = lines[0].split(separator).map(h => h.replace(/^"|"$/g, '').trim().toLowerCase());
+        
+        // Kutilayotgan ustunlar: nomi, modeli, seriya, inventar, kategoriya(id yoki nomi), xona(id yoki nomi), xarakteristika
+        // Biz oddiylik uchun fayldan faqat matnlarni o'qib, ID larni o'zimiz topishga harakat qilamiz
+        const parsedDevices = [];
+
+        for (let i = 1; i < lines.length; i++) {
+          // Oddiy split qilish, agar ichida vergul bo'lsa sal murakkabroq bo'lishi mumkin (regex kerak)
+          const cols = lines[i].split(new RegExp(`${separator}(?=(?:(?:[^"]*"){2})*[^"]*$)`)).map(c => c.replace(/^"|"$/g, '').trim());
+          
+          if (cols.length < 2) continue; // bo'sh qatorlarni tashlab ketish
+
+          // Indexlarni topish
+          const getCol = (names: string[]) => {
+            const index = headers.findIndex(h => names.some(n => h.includes(n)));
+            return index !== -1 ? cols[index] : "";
+          };
+
+          const rawCategory = getCol(['kategoriya', 'category']);
+          const rawRoom = getCol(['xona', 'room']);
+          const rawBuilding = getCol(['bino', 'building']);
+
+          // Kategoriya ID sini topish
+          let categoryId = "";
+          if (rawCategory) {
+            const matchedCategory = categories.find((c: any) => c.name.toLowerCase() === rawCategory.toLowerCase() || c.id === rawCategory);
+            categoryId = matchedCategory ? matchedCategory.id : categories[0]?.id; // topilmasa birinchisini oladi
+          } else {
+            categoryId = categories[0]?.id;
+          }
+
+          // Xona ID sini topish
+          let roomId = null;
+          if (rawRoom) {
+            const matchedRoom = rooms.find((r: any) => r.name.toLowerCase() === rawRoom.toLowerCase() || r.id === rawRoom);
+            if (matchedRoom) roomId = matchedRoom.id;
+          }
+
+          if (!categoryId) {
+             toast.error(`Kategoriyalar mavjud emas, avval kategoriya yarating`);
+             return;
+          }
+
+          parsedDevices.push({
+            name: getCol(['nomi', 'name', 'qurilma']) || "Nomsiz qurilma",
+            model: getCol(['model', 'rusumi']),
+            serialNumber: getCol(['seriya', 'serial']),
+            inventoryCode: getCol(['inventar', 'inv']),
+            specifications: getCol(['xarakteristika', 'spec']),
+            categoryId,
+            roomId
+          });
+        }
+
+        if (parsedDevices.length === 0) {
+          return toast.error("CSV fayldan qurilma ma'lumotlari topilmadi");
+        }
+
+        setLoading(true);
+        const res = await bulkImportDevices(parsedDevices);
+        setLoading(false);
+
+        if (res.error) {
+          toast.error(res.error);
+        } else {
+          toast.success(`${res.count} ta qurilma muvaffaqiyatli import qilindi!`);
+          setIsImportModalOpen(false);
+          window.location.reload();
+        }
+
+      } catch (error) {
+        setLoading(false);
+        toast.error("Faylni o'qishda xatolik yuz berdi");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = ""; // reset file input
+  };
+
+  const exportToCSV = () => {
+    const header = ["Kategoriya", "Nomi", "Modeli", "Seriya raqami", "Inventar kodi", "Bino", "Xona", "Xarakteristika", "Soni"];
+    const rows = devices.map((d: any) => [
+      d.category?.name || "-",
+      d.name,
+      d.model || "-",
+      d.serialNumber || "-",
+      d.inventoryCode || "-",
+      d.room?.building?.name || "-",
+      d.room?.name || "-",
+      d.specifications || "-",
+      "1"
+    ]);
+    
+    // Excel to'g'ri tushunishi uchun BOM va nuqtali vergul (;) dan foydalanamiz
+    const csvContent = "\uFEFF" + [header, ...rows]
+      .map(row => row.map(item => `"${String(item).replace(/"/g, '""')}"`).join(";"))
+      .join("\n");
+      
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `inventarizatsiya_${new Date().toLocaleDateString()}.csv`;
+    link.click();
+  };
+
+  // Filtrlash
+  const filteredDevices = devices.filter((d: any) => {
+    const matchesSearch = (d.name || "").toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          (d.model || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          (d.serialNumber || "").toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesCategory = filterCategory === "ALL" || d.categoryId === filterCategory;
+    const matchesBuilding = filterBuilding === "ALL" || d.room?.buildingId === filterBuilding;
+    
+    return matchesSearch && matchesCategory && matchesBuilding;
+  });
+
+  // Qurilmalarni xonalar bo'yicha guruhlash
+  const groupedDevices = filteredDevices.reduce((acc: any, device: any) => {
+    const roomId = device.roomId || "unassigned";
+    if (!acc[roomId]) {
+      acc[roomId] = {
+        roomId,
+        roomName: device.room?.name || "Xonaga biriktirilmagan",
+        buildingName: device.room?.building?.name || "",
+        devices: []
+      };
+    }
+    acc[roomId].devices.push(device);
+    return acc;
+  }, {});
+
+  const groupedArray = Object.values(groupedDevices);
+
+  // Pagination for groupedArray
+  const ITEMS_PER_PAGE = 5; // Sahifadagi guruhlar (xonalar) soni
+  const [currentPage, setCurrentPage] = useState(1);
+  const totalPages = Math.ceil(groupedArray.length / ITEMS_PER_PAGE);
+
+  // Filter o'zgarganda sahifani 1 ga qaytarish
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, filterCategory, filterBuilding]);
+
+  const currentGroupedArray = groupedArray.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
+  // Accordion yordamchilari
+  const isGroupExpanded = (roomId: string) => {
+    // Agar qidiruv kiritilgan bo'lsa, barcha guruhlarni avtomatik ochib ko'rsatamiz
+    if (searchQuery.trim() !== "") return true;
+    return expandedGroups.includes(roomId);
+  };
+
+  const toggleGroup = (roomId: string) => {
+    if (expandedGroups.includes(roomId)) {
+      setExpandedGroups(prev => prev.filter(id => id !== roomId));
+    } else {
+      setExpandedGroups(prev => [...prev, roomId]);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <Package className="w-6 h-6 text-blue-600" /> Inventarizatsiya
+        </h1>
+        <div className="flex gap-2">
+          <button 
+            onClick={() => setIsImportModalOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl transition-all shadow-sm shadow-indigo-500/20"
+          >
+            <Upload className="w-4 h-4" /> Import (CSV)
+          </button>
+          <button 
+            onClick={exportToCSV}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl transition-all shadow-sm shadow-emerald-500/20"
+          >
+            <Download className="w-4 h-4" /> CSV orqali yuklab olish
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex overflow-x-auto space-x-1 bg-white/50 dark:bg-slate-900/50 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+        {[
+          { id: "overview", label: "Umumiy", icon: Package },
+          { id: "buildings", label: "Binolar", icon: Building },
+          { id: "rooms", label: "Xonalar", icon: DoorOpen },
+          { id: "devices", label: "Qurilmalar", icon: Laptop },
+          { id: "categories", label: "Kategoriyalar", icon: Settings },
+        ].map(tab => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id as Tab)}
+            className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors ${
+              activeTab === tab.id 
+                ? "bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm" 
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/50"
+            }`}
+          >
+            <tab.icon className="w-4 h-4" />
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Overview Tab */}
+      {activeTab === "overview" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600">
+                <Building className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-slate-500">Jami Binolar</p>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white">{buildings.length}</p>
+              </div>
+            </div>
+            <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-amber-600">
+                <DoorOpen className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-slate-500">Jami Xonalar</p>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white">{rooms.length}</p>
+              </div>
+            </div>
+            <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600">
+                <Laptop className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-slate-500">Jami Qurilmalar</p>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white">{devices.length}</p>
+              </div>
+            </div>
+          </div>
+          
+          <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+            <h3 className="text-lg font-semibold mb-4 text-slate-900 dark:text-white">Kategoriyalar bo'yicha taqsimot</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+              {categories.map((c: any) => (
+                <div key={c.id} className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/50 flex flex-col items-center justify-center text-center">
+                  <span className="text-3xl font-bold text-blue-600 dark:text-blue-400 mb-1">{c._count?.devices || 0}</span>
+                  <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{c.name}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Buildings Tab */}
+      {activeTab === "buildings" && (
+        <div className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50">
+            <h2 className="font-semibold text-slate-800 dark:text-slate-200">Binolar ro'yxati</h2>
+            <button 
+              onClick={() => { setBuildingData({ id: "", name: "", address: "", description: "" }); setIsBuildingModalOpen(true); }}
+              className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" /> Bino qo'shish
+            </button>
+          </div>
+          <table className="w-full text-left">
+            <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-xs uppercase font-semibold">
+              <tr>
+                <th className="px-6 py-3">Bino nomi</th>
+                <th className="px-6 py-3">Manzil</th>
+                <th className="px-6 py-3 text-center">Xonalar soni</th>
+                <th className="px-6 py-3 text-right">Amallar</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              {buildings.map((b: any) => (
+                <tr key={b.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/20">
+                  <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-100">{b.name}</td>
+                  <td className="px-6 py-4 text-slate-500">{b.address || "-"}</td>
+                  <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-300">{b._count?.rooms || 0}</td>
+                  <td className="px-6 py-4 text-right space-x-2">
+                    <button onClick={() => { setBuildingData(b); setIsBuildingModalOpen(true); }} className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg">
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => handleDeleteBuilding(b.id)} className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {buildings.length === 0 && (
+                <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-500">Hozircha binolar qo'shilmagan.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Rooms Tab */}
+      {activeTab === "rooms" && (
+        <div className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50">
+            <h2 className="font-semibold text-slate-800 dark:text-slate-200">Xonalar ro'yxati</h2>
+            <button 
+              onClick={() => { setRoomData({ id: "", name: "", floor: "", description: "", buildingId: "", responsiblePerson: "" }); setIsRoomModalOpen(true); }}
+              className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+            >
+              <Plus className="w-4 h-4" /> Xona qo'shish
+            </button>
+          </div>
+          <table className="w-full text-left">
+            <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-xs uppercase font-semibold">
+              <tr>
+                <th className="px-6 py-3">Xona nomi</th>
+                <th className="px-6 py-3">Bino / Qavat</th>
+                <th className="px-6 py-3">Mas'ul shaxs</th>
+                <th className="px-6 py-3 text-center">Qurilmalar</th>
+                <th className="px-6 py-3 text-right">Amallar</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              {rooms.map((r: any) => (
+                <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/20">
+                  <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-100">{r.name}</td>
+                  <td className="px-6 py-4 text-slate-500">
+                    <div>{r.building?.name}</div>
+                    {r.floor && <div className="text-xs">{r.floor}-qavat</div>}
+                  </td>
+                  <td className="px-6 py-4 text-slate-700 dark:text-slate-300">
+                    {r.responsiblePerson ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-sm font-medium border border-blue-100 dark:border-blue-800/30">
+                        {r.responsiblePerson}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400 italic text-sm">Biriktirilmagan</span>
+                    )}
+                  </td>
+                  <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-300">{r._count?.devices || 0}</td>
+                  <td className="px-6 py-4 text-right space-x-2">
+                    <button onClick={() => { setRoomData({...r, floor: r.floor?.toString() || "", responsiblePerson: r.responsiblePerson || ""}); setIsRoomModalOpen(true); }} className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg">
+                      <Edit className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => handleDeleteRoom(r.id)} className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {rooms.length === 0 && (
+                <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-500">Hozircha xonalar qo'shilmagan.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Devices Tab */}
+      {activeTab === "devices" && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input 
+                type="text" 
+                placeholder="Nomi, modeli yoki seriya raqami bo'yicha qidirish..."
+                className="w-full pl-9 pr-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            <select 
+              className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none"
+              value={filterCategory}
+              onChange={(e) => setFilterCategory(e.target.value)}
+            >
+              <option value="ALL">Barcha kategoriyalar</option>
+              {categories.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <select 
+              className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none"
+              value={filterBuilding}
+              onChange={(e) => setFilterBuilding(e.target.value)}
+            >
+              <option value="ALL">Barcha binolar</option>
+              {buildings.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+            <button 
+              onClick={() => { 
+                setDeviceData({ id: "", name: "", model: "", serialNumber: "", inventoryCode: "", specifications: "", description: "", categoryId: "", roomId: "", quantity: 1 }); 
+                setIsDeviceModalOpen(true); 
+              }}
+              className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
+            >
+              <Plus className="w-4 h-4" /> Qurilma qo'shish
+            </button>
+            <button 
+              onClick={() => {
+                setBulkBuildingId("");
+                setBulkRoomId("");
+                setBulkRows([emptyBulkRow()]);
+                setIsBulkModalOpen(true);
+              }}
+              className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2"
+            >
+              <Layers className="w-4 h-4" /> Xona bo'yicha qo'shish
+            </button>
+            {selectedDeviceIds.length > 0 && (
+              <button 
+                onClick={() => setIsBulkMoveModalOpen(true)}
+                className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2"
+              >
+                Ko'chirish ({selectedDeviceIds.length})
+              </button>
+            )}
+          </div>
+
+          {groupedArray.length === 0 ? (
+            <div className="bg-white dark:bg-[#111827] rounded-2xl p-12 text-center text-slate-500 border border-slate-200 dark:border-slate-800 shadow-sm">
+              Hech narsa topilmadi.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {currentGroupedArray.map((group: any) => (
+                <div key={group.roomId} className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden transition-all duration-200">
+                  <button
+                    onClick={() => toggleGroup(group.roomId)}
+                    className="w-full flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      {isGroupExpanded(group.roomId) ? (
+                        <ChevronDown className="w-5 h-5 text-blue-500" />
+                      ) : (
+                        <ChevronRight className="w-5 h-5 text-slate-400" />
+                      )}
+                      <div className="text-left">
+                        <h3 className="font-semibold text-slate-800 dark:text-slate-200 text-base">
+                          {group.roomName} 
+                          {group.buildingName && <span className="text-slate-500 font-normal text-sm ml-2">({group.buildingName})</span>}
+                        </h3>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <span className="text-sm font-medium px-3 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-full text-blue-600 dark:text-blue-400 shadow-sm">
+                        {group.devices.length} ta qurilma
+                      </span>
+                    </div>
+                  </button>
+
+                  {isGroupExpanded(group.roomId) && (
+                    <div className="overflow-x-auto border-t border-slate-200 dark:border-slate-800 animate-in slide-in-from-top-2 duration-200">
+                      <table className="w-full text-left">
+                        <thead className="bg-white dark:bg-[#111827] text-slate-500 text-xs uppercase font-semibold">
+                          <tr>
+                            <th className="px-6 py-3 w-10">
+                              {/* Bulk check optional for header */}
+                            </th>
+                            <th className="px-6 py-3">Qurilma (Model)</th>
+                            <th className="px-6 py-3">Kategoriya</th>
+                            <th className="px-6 py-3">Seriya / Inventar</th>
+                            <th className="px-6 py-3 text-right">Amallar</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                          {group.devices.map((d: any) => (
+                            <tr key={d.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
+                              <td className="px-6 py-4">
+                                <input 
+                                  type="checkbox" 
+                                  checked={selectedDeviceIds.includes(d.id)}
+                                  onChange={() => toggleDeviceSelection(d.id)}
+                                  className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                />
+                              </td>
+                              <td className="px-6 py-4">
+                                <div className="font-medium text-slate-900 dark:text-slate-100">{d.name}</div>
+                                {d.model && <div className="text-xs text-slate-500 mt-0.5">{d.model}</div>}
+                              </td>
+                              <td className="px-6 py-4">
+                                <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                                  {d.category?.name}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4">
+                                <div className="text-sm font-mono text-slate-600 dark:text-slate-400">{d.serialNumber || "-"}</div>
+                                {d.inventoryCode && <div className="text-xs font-mono text-slate-400 mt-0.5">Inv: {d.inventoryCode}</div>}
+                              </td>
+                              <td className="px-6 py-4 text-right space-x-2">
+                                <button onClick={() => { setDeviceData({...d, roomId: d.roomId || ""}); setIsDeviceModalOpen(true); }} className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors">
+                                  <Edit className="w-4 h-4" />
+                                </button>
+                                <button onClick={() => handleDeleteDevice(d.id)} className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors">
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between mt-6 bg-white dark:bg-[#111827] px-4 py-3 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
+              <div className="text-sm text-slate-500">
+                Jami <span className="font-semibold text-slate-900 dark:text-white">{groupedArray.length}</span> ta xona, Sahifa <span className="font-semibold text-slate-900 dark:text-white">{currentPage}</span> / {totalPages}
+              </div>
+              <div className="flex gap-2">
+                <button 
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  className="px-3 py-1 text-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50"
+                >
+                  Oldingi
+                </button>
+                <button 
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  className="px-3 py-1 text-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50"
+                >
+                  Keyingi
+                </button>
+              </div>
+            </div>
+          )}
+
+        </div>
+      )}
+
+      {/* Categories Tab */}
+      {activeTab === "categories" && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="md:col-span-1">
+            <div className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 sticky top-6">
+              <h3 className="text-lg font-semibold mb-4 text-slate-900 dark:text-white">
+                {editingCategoryId ? "Kategoriyani tahrirlash" : "Yangi kategoriya"}
+              </h3>
+              <form onSubmit={handleSaveCategory} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Kategoriya nomi</label>
+                  <input 
+                    required
+                    type="text" 
+                    value={categoryName}
+                    onChange={(e) => setCategoryName(e.target.value)}
+                    placeholder="Masalan: Proyektor"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <button 
+                    type="submit" 
+                    disabled={loading}
+                    className="flex-1 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 transition-colors"
+                  >
+                    {loading ? "Saqlanmoqda..." : editingCategoryId ? "Saqlash" : "Qo'shish"}
+                  </button>
+                  {editingCategoryId && (
+                    <button 
+                      type="button"
+                      onClick={handleCancelEditCategory}
+                      className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                    >
+                      Bekor qilish
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              {categories.length === 0 && (
+                <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800">
+                  <p className="text-sm text-slate-500 mb-3">Kategoriyalar ro'yxati bo'shmi?</p>
+                  <button 
+                    onClick={handleSeedCategories}
+                    disabled={loading}
+                    className="w-full py-2 bg-slate-800 dark:bg-white text-white dark:text-slate-900 rounded-xl text-sm font-medium hover:bg-slate-700 dark:hover:bg-slate-100 transition-colors"
+                  >
+                    Standart kategoriyalarni kiritish
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+          
+          <div className="md:col-span-2">
+            <div className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <table className="w-full text-left">
+                <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-xs uppercase font-semibold">
+                  <tr>
+                    <th className="px-6 py-3">Kategoriya nomi</th>
+                    <th className="px-6 py-3 text-center">Qurilmalar soni</th>
+                    <th className="px-6 py-3 text-right">Amal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {categories.map((c: any) => (
+                    <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/20">
+                      <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-100">{c.name}</td>
+                      <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-300">{c._count?.devices || 0}</td>
+                      <td className="px-6 py-4 text-right space-x-2">
+                        <button 
+                          onClick={() => {
+                            setCategoryName(c.name);
+                            setEditingCategoryId(c.id);
+                          }}
+                          className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
+                          title="Tahrirlash"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button 
+                          onClick={() => handleDeleteCategory(c.id)} 
+                          className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
+                          title="O'chirish"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {categories.length === 0 && (
+                    <tr><td colSpan={3} className="px-6 py-8 text-center text-slate-500">Hozircha kategoriyalar qo'shilmagan.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modals */}
+      <Modal isOpen={isBuildingModalOpen} onClose={() => setIsBuildingModalOpen(false)} title={buildingData.id ? "Binoni tahrirlash" : "Yangi bino qo'shish"}>
+        <form onSubmit={handleSaveBuilding} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium mb-1">Bino nomi *</label>
+            <input required type="text" value={buildingData.name} onChange={e => setBuildingData({...buildingData, name: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Manzil</label>
+            <input type="text" value={buildingData.address} onChange={e => setBuildingData({...buildingData, address: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
+          </div>
+          <button type="submit" disabled={loading} className="w-full py-2 bg-blue-600 text-white rounded-xl font-medium">{loading ? "Saqlanmoqda..." : "Saqlash"}</button>
+        </form>
+      </Modal>
+
+      <Modal isOpen={isRoomModalOpen} onClose={() => setIsRoomModalOpen(false)} title={roomData.id ? "Xonani tahrirlash" : "Yangi xona qo'shish"}>
+        <form onSubmit={handleSaveRoom} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium mb-1">Xona nomi *</label>
+            <input required type="text" value={roomData.name} onChange={e => setRoomData({...roomData, name: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Qaysi binoda *</label>
+            <select required value={roomData.buildingId} onChange={e => setRoomData({...roomData, buildingId: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent">
+              <option value="">Bino tanlang...</option>
+              {buildings.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Qavati (ixtiyoriy)</label>
+              <input type="number" value={roomData.floor} onChange={e => setRoomData({...roomData, floor: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Mas'ul shaxs (ixtiyoriy)</label>
+              <input type="text" placeholder="F.I.SH." value={roomData.responsiblePerson} onChange={e => setRoomData({...roomData, responsiblePerson: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
+            </div>
+          </div>
+          <button type="submit" disabled={loading} className="w-full py-2 bg-blue-600 text-white rounded-xl font-medium mt-4">{loading ? "Saqlanmoqda..." : "Saqlash"}</button>
+        </form>
+      </Modal>
+
+      <Modal isOpen={isDeviceModalOpen} onClose={() => setIsDeviceModalOpen(false)} title={deviceData.id ? "Qurilmani tahrirlash" : "Yangi qurilma qo'shish"}>
+        <form onSubmit={handleSaveDevice} className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Kategoriya *</label>
+              <select required value={deviceData.categoryId} onChange={e => setDeviceData({...deviceData, categoryId: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent">
+                <option value="">Tanlang...</option>
+                {categories.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Qurilma nomi (Turi) *</label>
+              <input required type="text" placeholder="Masalan: Proyektor" value={deviceData.name} onChange={e => setDeviceData({...deviceData, name: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
+            </div>
+          </div>
+          
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Modeli</label>
+              <input type="text" placeholder="Epson X-568" value={deviceData.model} onChange={e => setDeviceData({...deviceData, model: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Seriya raqami (S/N)</label>
+              <input type="text" value={deviceData.serialNumber} onChange={e => setDeviceData({...deviceData, serialNumber: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Xarakteristikasi</label>
+            <input type="text" placeholder="Yadro: i5, RAM: 8GB..." value={deviceData.specifications} onChange={e => setDeviceData({...deviceData, specifications: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Joylashgan xonasi</label>
+              <select value={deviceData.roomId} onChange={e => setDeviceData({...deviceData, roomId: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent">
+                <option value="">Xona tanlanmagan</option>
+                {buildings.map((b: any) => (
+                  <optgroup key={b.id} label={b.name}>
+                    {rooms.filter((r: any) => r.buildingId === b.id).map((r: any) => (
+                      <option key={r.id} value={r.id}>{r.name}</option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
+            
+            {!deviceData.id && (
+              <div>
+                <label className="block text-sm font-medium mb-1">Qo'shish soni (ta)</label>
+                <input 
+                  type="number" 
+                  min="1" 
+                  max="100"
+                  value={deviceData.quantity} 
+                  onChange={e => setDeviceData({...deviceData, quantity: parseInt(e.target.value) || 1})} 
+                  className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" 
+                />
+              </div>
+            )}
+          </div>
+
+          <button type="submit" disabled={loading} className="w-full py-2 bg-blue-600 text-white rounded-xl font-medium mt-4">{loading ? "Saqlanmoqda..." : "Saqlash"}</button>
+        </form>
+      </Modal>
+
+      {/* Xona bo'yicha ko'p qurilma qo'shish — Bulk Add Modal */}
+      <Modal isOpen={isBulkModalOpen} onClose={() => setIsBulkModalOpen(false)} title="Xonaga qurilmalar qo'shish" wide>
+        <form onSubmit={handleBulkSave} className="space-y-4">
+          {/* Bino va Xona tanlash */}
+          <div className="grid grid-cols-2 gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
+            <div>
+              <label className="block text-sm font-medium mb-1">Bino *</label>
+              <select 
+                required 
+                value={bulkBuildingId} 
+                onChange={e => { setBulkBuildingId(e.target.value); setBulkRoomId(""); }}
+                className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent"
+              >
+                <option value="">Bino tanlang...</option>
+                {buildings.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Xona *</label>
+              <select 
+                required
+                value={bulkRoomId} 
+                onChange={e => setBulkRoomId(e.target.value)}
+                className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent"
+                disabled={!bulkBuildingId}
+              >
+                <option value="">Xona tanlang...</option>
+                {rooms.filter((r: any) => r.buildingId === bulkBuildingId).map((r: any) => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Dinamik qurilmalar jadvali */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs font-semibold text-slate-500 uppercase">
+                  <th className="pb-2 pr-2 w-[22%]">Kategoriya *</th>
+                  <th className="pb-2 pr-2 w-[22%]">Nomi *</th>
+                  <th className="pb-2 pr-2 w-[22%]">Modeli</th>
+                  <th className="pb-2 pr-2 w-[18%]">Xarakteristika</th>
+                  <th className="pb-2 pr-2 w-[10%] text-center">Soni</th>
+                  <th className="pb-2 w-[6%]"></th>
+                </tr>
+              </thead>
+              <tbody className="space-y-2">
+                {bulkRows.map((row, index) => (
+                  <tr key={index} className="group">
+                    <td className="pr-2 py-1">
+                      <select 
+                        required
+                        value={row.categoryId}
+                        onChange={e => updateBulkRow(index, "categoryId", e.target.value)}
+                        className="w-full p-2 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+                      >
+                        <option value="">Tanlang...</option>
+                        {categories.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                    </td>
+                    <td className="pr-2 py-1">
+                      <input 
+                        required
+                        type="text" 
+                        placeholder="Lenovo, Epson..." 
+                        value={row.name}
+                        onChange={e => updateBulkRow(index, "name", e.target.value)}
+                        className="w-full p-2 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+                      />
+                    </td>
+                    <td className="pr-2 py-1">
+                      <input 
+                        type="text" 
+                        placeholder="L4545, X-568..." 
+                        value={row.model}
+                        onChange={e => updateBulkRow(index, "model", e.target.value)}
+                        className="w-full p-2 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+                      />
+                    </td>
+                    <td className="pr-2 py-1">
+                      <input 
+                        type="text" 
+                        placeholder="i5, 8GB..." 
+                        value={row.specifications}
+                        onChange={e => updateBulkRow(index, "specifications", e.target.value)}
+                        className="w-full p-2 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+                      />
+                    </td>
+                    <td className="pr-2 py-1 text-center">
+                      <input 
+                        type="number" 
+                        min="1" 
+                        max="100"
+                        value={row.quantity}
+                        onChange={e => updateBulkRow(index, "quantity", parseInt(e.target.value) || 1)}
+                        className="w-full p-2 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-center"
+                      />
+                    </td>
+                    <td className="py-1 text-center">
+                      <button 
+                        type="button"
+                        onClick={() => removeBulkRow(index)}
+                        disabled={bulkRows.length === 1}
+                        className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Yangi satr qo'shish */}
+          <button 
+            type="button"
+            onClick={addBulkRow}
+            className="w-full py-2 border-2 border-dashed border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 rounded-xl text-sm font-medium hover:border-blue-400 hover:text-blue-500 transition-colors flex items-center justify-center gap-2"
+          >
+            <Plus className="w-4 h-4" /> Yangi qurilma satr qo'shish
+          </button>
+
+          {/* Xulosa va Saqlash */}
+          <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-700">
+            <p className="text-sm text-slate-500">
+              Jami: <span className="font-semibold text-slate-800 dark:text-slate-200">
+                {bulkRows.reduce((sum, r) => sum + (r.quantity || 1), 0)} ta qurilma
+              </span> qo'shiladi
+            </p>
+            <button 
+              type="submit" 
+              disabled={loading || !bulkRoomId}
+              className="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-medium transition-colors"
+            >
+              {loading ? "Saqlanmoqda..." : "Hammasini saqlash"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal isOpen={isBulkMoveModalOpen} onClose={() => setIsBulkMoveModalOpen(false)} title="Qurilmalarni boshqa xonaga ko'chirish">
+        <form onSubmit={handleBulkMoveSubmit} className="space-y-4">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Siz jami <span className="font-bold text-indigo-600 dark:text-indigo-400">{selectedDeviceIds.length} ta</span> qurilmani tanladingiz. Ularni qaysi xonaga ko'chirmoqchisiz?
+          </p>
+          <div>
+            <label className="block text-sm font-medium mb-1">Yangi xonani tanlang *</label>
+            <select 
+              required
+              value={bulkMoveTargetRoomId} 
+              onChange={e => setBulkMoveTargetRoomId(e.target.value)} 
+              className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent"
+            >
+              <option value="">Xona tanlanmagan</option>
+              {buildings.map((b: any) => (
+                <optgroup key={b.id} label={b.name}>
+                  {rooms.filter((r: any) => r.buildingId === b.id).map((r: any) => (
+                    <option key={r.id} value={r.id}>{r.name}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+          <button type="submit" disabled={loading || !bulkMoveTargetRoomId} className="w-full py-2 bg-indigo-600 text-white rounded-xl font-medium mt-4 transition-colors hover:bg-indigo-700">
+            {loading ? "Ko'chirilmoqda..." : "Ko'chirish"}
+          </button>
+        </form>
+      </Modal>
+
+      {/* CSV Import Modal */}
+      <Modal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} title="CSV orqali qurilmalarni yuklash">
+        <div className="space-y-6">
+          <div className="text-sm text-slate-600 dark:text-slate-400 space-y-2">
+            <p>1. Avval CSV shablonini yuklab oling yoki eksport qilingan fayldan foydalaning.</p>
+            <p>2. Uning ichiga qurilmalarni kiritib, bu yerga yuklang.</p>
+            <p className="text-xs text-amber-600 dark:text-amber-400 mt-2 bg-amber-50 dark:bg-amber-900/20 p-2 rounded">
+              Eslatma: Kategoriya va Xona nomlari tizimdagi nomlar bilan bir xil bo'lishi kerak.
+            </p>
+          </div>
+          
+          <div className="flex justify-center w-full">
+            <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-slate-300 border-dashed rounded-xl cursor-pointer bg-slate-50 dark:hover:bg-bray-800 dark:bg-slate-800/50 hover:bg-slate-100 dark:border-slate-600 dark:hover:border-slate-500 dark:hover:bg-slate-800 transition-colors">
+              <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                <Upload className="w-8 h-8 mb-3 text-slate-400" />
+                <p className="mb-2 text-sm text-slate-500 dark:text-slate-400"><span className="font-semibold">Faylni yuklash uchun bosing</span> yoki shu yerga tashlang</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Faqat .csv format</p>
+              </div>
+              <input type="file" accept=".csv" className="hidden" onChange={handleImportCSV} disabled={loading} />
+            </label>
+          </div>
+          
+          {loading && <p className="text-center text-sm text-blue-600">Yuklanmoqda, iltimos kuting...</p>}
+        </div>
+      </Modal>
+
+    </div>
+  );
+}
