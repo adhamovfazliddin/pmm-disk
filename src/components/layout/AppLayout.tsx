@@ -3,7 +3,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { LogOut, LayoutDashboard, Users, FileText, Sun, Moon, Settings, Building, BookOpen, Library, Link2, Package } from "lucide-react";
+import { Menu,  LogOut, LayoutDashboard, Users, FileText, Sun, Moon, Settings, Building, BookOpen, Library, Link2, Package  } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import { useLanguage } from "@/lib/i18n";
 import { useTheme } from "next-themes";
@@ -14,6 +14,7 @@ export default function AppLayout({ children, role, email, name, department, pen
   const { t, language, setLanguage } = useLanguage();
   const { theme, resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const pathname = usePathname();
 
   const adminLinks = [
@@ -37,7 +38,15 @@ export default function AppLayout({ children, role, email, name, department, pen
   return (
     <div className="flex h-screen bg-transparent transition-colors">
       {/* Sidebar (Desktop) */}
-      <aside className="w-64 bg-gray-100 dark:bg-[#0D131F] border-r border-gray-200 shadow-sm dark:border-slate-800/80 flex-col hidden md:flex transition-colors">
+      {/* Mobile Overlay */}
+        {isMobileMenuOpen && (
+          <div 
+            className="fixed inset-0 z-[60] bg-black/50 md:hidden backdrop-blur-sm animate-in fade-in" 
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
+        )}
+        
+        <aside className={`fixed inset-y-0 left-0 z-[70] w-64 bg-gray-100 dark:bg-[#0D131F] border-r border-gray-200 shadow-2xl md:shadow-sm dark:border-slate-800/80 flex flex-col transition-transform duration-300 md:relative md:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="p-4 border-b border-dashed border-gray-300 dark:border-gray-700 flex items-center gap-3">
           <Image src="/logo.png" alt="ARCPE Logo" width={40} height={40} className="rounded-md object-contain" />
           <span className="font-bold text-gray-800 dark:text-gray-100 text-sm leading-tight">{t('title')}</span>
@@ -46,7 +55,7 @@ export default function AppLayout({ children, role, email, name, department, pen
           {role === "SUPERADMIN" && adminLinks.map((item) => {
             const isActive = pathname === item.href;
             return (
-              <Link 
+              <Link onClick={() => setIsMobileMenuOpen(false)}
                 key={item.href}
                 href={item.href} 
                 className={`flex items-center justify-between px-4 py-3 rounded-xl transition-all ${
@@ -69,7 +78,7 @@ export default function AppLayout({ children, role, email, name, department, pen
           })}
           {(role === "TEACHER" || role === "DEPARTMENT") && (
             <>
-              <Link 
+              <Link onClick={() => setIsMobileMenuOpen(false)}
                 href="/dashboard" 
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
                   pathname === '/dashboard'
@@ -80,7 +89,7 @@ export default function AppLayout({ children, role, email, name, department, pen
                 <LayoutDashboard className={`w-5 h-5 ${pathname === '/dashboard' ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}`} />
                 {t('catalog')}
               </Link>
-              <Link 
+              <Link onClick={() => setIsMobileMenuOpen(false)}
                 href="/dashboard/materials/new" 
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
                   pathname === '/dashboard/materials/new'
@@ -91,7 +100,7 @@ export default function AppLayout({ children, role, email, name, department, pen
                 <FileText className={`w-5 h-5 ${pathname === '/dashboard/materials/new' ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}`} />
                 {t('addMaterialTitle') || "Material qo'shish"}
               </Link>
-              <Link 
+              <Link onClick={() => setIsMobileMenuOpen(false)}
                 href="/dashboard/my-materials" 
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
                   pathname === '/dashboard/my-materials'
@@ -102,7 +111,7 @@ export default function AppLayout({ children, role, email, name, department, pen
                 <Library className={`w-5 h-5 ${pathname === '/dashboard/my-materials' ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}`} />
                 {t('myMaterialsTitle') || "Mening materiallarim"}
               </Link>
-              <Link 
+              <Link onClick={() => setIsMobileMenuOpen(false)}
                 href="/dashboard/my-resources" 
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
                   pathname === '/dashboard/my-resources'
@@ -117,7 +126,7 @@ export default function AppLayout({ children, role, email, name, department, pen
           )}
 
           {(role === "TEACHER" || role === "DEPARTMENT") && (
-            <Link 
+            <Link onClick={() => setIsMobileMenuOpen(false)}
               href="/dashboard/contact" 
               className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
                 pathname === '/dashboard/contact'
@@ -196,6 +205,13 @@ export default function AppLayout({ children, role, email, name, department, pen
         {/* Mobile Header */}
         <header className="bg-white dark:bg-[#0D131F] border-b border-slate-200/80 dark:border-slate-800/80 shadow-sm p-4 flex justify-between items-center md:hidden transition-colors z-20">
            <div className="flex items-center gap-2">
+             <button 
+               onClick={() => setIsMobileMenuOpen(true)}
+               className="p-1 -ml-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+               aria-label="Menyuni ochish"
+             >
+               <Menu className="w-6 h-6" />
+             </button>
              <Image src="/logo.png" alt="Logo" width={32} height={32} className="rounded-md object-contain" />
              <span className="font-bold text-gray-800 dark:text-gray-100">ARCPE</span>
            </div>
