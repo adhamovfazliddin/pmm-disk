@@ -71,6 +71,7 @@ export default function InventoryClient({
   
   // Forms
   const [categoryName, setCategoryName] = useState("");
+  const [categorySpecTemplate, setCategorySpecTemplate] = useState("");
   const [buildingData, setBuildingData] = useState({ id: "", name: "", address: "", description: "" });
   const [roomData, setRoomData] = useState({ id: "", name: "", floor: "", description: "", buildingId: "", responsiblePerson: "" });
   const [deviceData, setDeviceData] = useState({
@@ -104,9 +105,9 @@ export default function InventoryClient({
     
     let res;
     if (editingCategoryId) {
-      res = await updateCategory(editingCategoryId, categoryName);
+      res = await updateCategory(editingCategoryId, categoryName, categorySpecTemplate);
     } else {
-      res = await createCategory(categoryName);
+      res = await createCategory(categoryName, categorySpecTemplate);
     }
     
     setLoading(false);
@@ -116,13 +117,15 @@ export default function InventoryClient({
     } else {
       toast.success(editingCategoryId ? "Kategoriya yangilandi" : "Kategoriya qo'shildi");
       setCategoryName("");
+      setCategorySpecTemplate("");
       setEditingCategoryId(null);
-      window.location.reload(); // State yangilanishi uchun oson yo'l
+      window.location.reload();
     }
   };
 
   const handleCancelEditCategory = () => {
     setCategoryName("");
+    setCategorySpecTemplate("");
     setEditingCategoryId(null);
   };
 
@@ -908,6 +911,17 @@ export default function InventoryClient({
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                   />
                 </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Standart xarakteristika shabloni</label>
+                  <textarea
+                    value={categorySpecTemplate}
+                    onChange={(e) => setCategorySpecTemplate(e.target.value)}
+                    placeholder="CPU: Intel i5, RAM: 8GB, HDD: 512GB SSD..."
+                    rows={3}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all resize-none"
+                  />
+                  <p className="text-xs text-slate-400 mt-1">Bu shablon qurilma qo'shishda xarakteristika maydoniga avtomatik to'ldiriladi.</p>
+                </div>
                 <div className="flex gap-2">
                   <button 
                     type="submit" 
@@ -949,7 +963,8 @@ export default function InventoryClient({
                 <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-xs uppercase font-semibold">
                   <tr>
                     <th className="px-6 py-3">Kategoriya nomi</th>
-                    <th className="px-6 py-3 text-center">Qurilmalar soni</th>
+                    <th className="px-6 py-3">Shablon</th>
+                    <th className="px-6 py-3 text-center">Qurilmalar</th>
                     <th className="px-6 py-3 text-right">Amal</th>
                   </tr>
                 </thead>
@@ -957,11 +972,18 @@ export default function InventoryClient({
                   {categories.map((c: any) => (
                     <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/20">
                       <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-100">{c.name}</td>
+                      <td className="px-6 py-4 max-w-[200px]">
+                        {c.specTemplate 
+                          ? <span className="text-xs text-slate-500 dark:text-slate-400 truncate block" title={c.specTemplate}>{c.specTemplate}</span>
+                          : <span className="text-xs text-slate-300 dark:text-slate-600 italic">—</span>
+                        }
+                      </td>
                       <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-300">{c._count?.devices || 0}</td>
                       <td className="px-6 py-4 text-right space-x-2">
                         <button 
                           onClick={() => {
                             setCategoryName(c.name);
+                            setCategorySpecTemplate(c.specTemplate || "");
                             setEditingCategoryId(c.id);
                           }}
                           className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
@@ -980,7 +1002,7 @@ export default function InventoryClient({
                     </tr>
                   ))}
                   {categories.length === 0 && (
-                    <tr><td colSpan={3} className="px-6 py-8 text-center text-slate-500">Hozircha kategoriyalar qo'shilmagan.</td></tr>
+                    <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-500">Hozircha kategoriyalar qo'shilmagan.</td></tr>
                   )}
                 </tbody>
               </table>
@@ -1036,7 +1058,17 @@ export default function InventoryClient({
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-1">Kategoriya *</label>
-              <select required value={deviceData.categoryId} onChange={e => setDeviceData({...deviceData, categoryId: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent">
+              <select required value={deviceData.categoryId} onChange={e => {
+                const selectedCat = categories.find((c: any) => c.id === e.target.value);
+                setDeviceData({
+                  ...deviceData,
+                  categoryId: e.target.value,
+                  // Faqat yangi qurilma qo'shishda va xarakteristika bo'sh bo'lsa to'ldiradi
+                  specifications: !deviceData.id && !deviceData.specifications
+                    ? (selectedCat?.specTemplate || "")
+                    : deviceData.specifications
+                });
+              }} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent">
                 <option value="">Tanlang...</option>
                 {categories.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
@@ -1151,7 +1183,19 @@ export default function InventoryClient({
                       <select 
                         required
                         value={row.categoryId}
-                        onChange={e => updateBulkRow(index, "categoryId", e.target.value)}
+                        onChange={e => {
+                          const selectedCat = categories.find((c: any) => c.id === e.target.value);
+                          const newRows = [...bulkRows];
+                          newRows[index] = {
+                            ...newRows[index],
+                            categoryId: e.target.value,
+                            // Agar specifications bo'sh bo'lsa, shablonni avtomatik to'ldiradi
+                            specifications: !newRows[index].specifications
+                              ? (selectedCat?.specTemplate || "")
+                              : newRows[index].specifications
+                          };
+                          setBulkRows(newRows);
+                        }}
                         className="w-full p-2 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
                       >
                         <option value="">Tanlang...</option>

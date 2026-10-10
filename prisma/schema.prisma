@@ -234,10 +234,11 @@ model RateLimit {
 
 // Kategoriyalar
 model DeviceCategory {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  createdAt DateTime @default(now())
-  devices   Device[]
+  id           String   @id @default(cuid())
+  name         String   @unique
+  specTemplate String?  // Standart xarakteristika shabloni
+  createdAt    DateTime @default(now())
+  devices      Device[]
 }
 
 // Bino
