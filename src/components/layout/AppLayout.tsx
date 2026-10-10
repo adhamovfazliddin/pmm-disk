@@ -42,7 +42,7 @@ export default function AppLayout({ children, role, email, name, department, pen
           <Image src="/logo.png" alt="ARCPE Logo" width={40} height={40} className="rounded-md object-contain" />
           <span className="font-bold text-gray-800 dark:text-gray-100 text-sm leading-tight">{t('title')}</span>
         </div>
-        <nav className="flex-1 p-4 space-y-1">
+        <nav className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 space-y-1">
           {role === "SUPERADMIN" && adminLinks.map((item) => {
             const isActive = pathname === item.href;
             return (
@@ -149,14 +149,17 @@ export default function AppLayout({ children, role, email, name, department, pen
               </button>
             </div>
             
-            {mounted && (
+            {mounted ? (
               <button
                 onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
                 className="p-1.5 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors mr-1"
                 title="Toggle Theme"
+                aria-label="Toggle Theme"
               >
                 {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
+            ) : (
+              <div className="w-7 h-7 mr-1"></div>
             )}
           </div>
 
@@ -212,13 +215,16 @@ export default function AppLayout({ children, role, email, name, department, pen
                   RU
                 </button>
                 
-                {mounted && (
+                {mounted ? (
                   <button
                     onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
                     className="p-1 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors mx-0.5"
+                    aria-label="Toggle Theme"
                   >
                     {resolvedTheme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
                   </button>
+                ) : (
+                  <div className="w-[22px] h-[22px] mx-0.5"></div>
                 )}
              </div>
 

@@ -106,12 +106,10 @@ export default function MaterialPreviewModal({ material, isOpen, onClose }: Mate
     <div 
       className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-200"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      role="dialog"
+      aria-modal="true"
     >
       <div className={containerClasses}>
-        {/* Mobile Drag Handle (kept for aesthetic, though it's full screen now) */}
-        <div className="w-full flex justify-center pt-3 pb-1 sm:hidden cursor-grab" onClick={onClose}>
-          <div className="w-12 h-1.5 bg-slate-300 dark:bg-slate-600 rounded-full"></div>
-        </div>
 
         {/* Header */}
         <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#111827]/90 gap-3">

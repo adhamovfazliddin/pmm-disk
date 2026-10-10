@@ -184,9 +184,7 @@ export default function DashboardClient({
   useEffect(() => {
     try {
       const savedMode = localStorage.getItem('materials_view_mode');
-      if (savedMode === 'grid' || savedMode === 'table') {
-        setViewMode(savedMode);
-      }
+      if (savedMode === 'grid' || savedMode === 'table') { setViewMode(savedMode); } else if (typeof window !== 'undefined' && window.innerWidth < 768) { setViewMode('grid'); }
     } catch (e) {
       console.warn('Failed to read from localStorage:', e);
     }

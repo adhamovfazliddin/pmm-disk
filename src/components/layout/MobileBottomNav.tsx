@@ -12,7 +12,6 @@ export default function MobileBottomNav({ role, pendingCount = 0 }: { role: stri
   const superAdminLinks = [
     { href: "/admin", icon: LayoutDashboard, label: t("dashboard") },
     { href: "/admin/teachers", icon: Users, label: t("teachers") },
-    { href: "/admin/departments", icon: Building, label: "Kafedralar" },
     { href: "/admin/materials", icon: FileText, label: t("materials") },
     { href: "/admin/materials/pending", icon: FileText, label: "Kutilayotganlar", badge: pendingCount },
     { href: "/admin/settings", icon: Settings, label: t("settings") },
