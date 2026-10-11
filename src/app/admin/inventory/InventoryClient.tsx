@@ -8,11 +8,26 @@ import {
   createCategory, deleteCategory, updateCategory, seedDefaultCategories,
   createBuilding, updateBuilding, deleteBuilding,
   createRoom, updateRoom, deleteRoom,
-  createDevice, updateDevice, deleteDevice, bulkMoveDevices, bulkImportDevices
+  createDevice, updateDevice, deleteDevice, bulkMoveDevices, bulkDeleteDevices, bulkImportDevices
 } from "@/app/actions/inventory";
 import Modal from "@/components/ui/Modal";
 
 type Tab = "overview" | "buildings" | "rooms" | "devices" | "categories";
+
+const COMMON_DIVISIONS = [
+  "Raqamli texnologiyalar rivojlantirish bo'limi",
+  "O'quv-metodik bo'lim",
+  "Buxgalteriya",
+  "Kadrlar bo'limi",
+  "Kutubxona",
+  "Xo'jalik bo'limi",
+  "Devonxona",
+  "Ma'naviyat va ma'rifat bo'limi",
+  "Axborot resurs markazi (ARM)",
+  "Direktor xonasi",
+  "O'rinbosarlar xonasi"
+];
+
 
 type BulkDeviceRow = {
   categoryId: string;
@@ -30,7 +45,8 @@ export default function InventoryClient({
   initialCategories, 
   initialBuildings, 
   initialRooms, 
-  initialDevices 
+  initialDevices,
+  initialDepartments = []
 }: any) {
   const { t } = useLanguage();
   
@@ -73,7 +89,11 @@ export default function InventoryClient({
   const [categoryName, setCategoryName] = useState("");
   const [categorySpecTemplate, setCategorySpecTemplate] = useState("");
   const [buildingData, setBuildingData] = useState({ id: "", name: "", address: "", description: "" });
-  const [roomData, setRoomData] = useState({ id: "", name: "", floor: "", description: "", buildingId: "", responsiblePerson: "" });
+  const [roomData, setRoomData] = useState({ id: "", name: "", floor: "", description: "", buildingId: "", responsiblePerson: "", department: "" });
+  const [filterRoomDepartment, setFilterRoomDepartment] = useState("ALL");
+  const [roomSearchQuery, setRoomSearchQuery] = useState("");
+  const [filterRoomBuilding, setFilterRoomBuilding] = useState("ALL");
+  const [filterRoomFloor, setFilterRoomFloor] = useState("ALL");
   const [deviceData, setDeviceData] = useState({
     id: "", name: "", model: "", serialNumber: "", inventoryCode: "", 
     specifications: "", description: "", categoryId: "", roomId: "", quantity: 1
@@ -177,6 +197,79 @@ export default function InventoryClient({
     else window.location.reload();
   };
 
+  
+  // Mavjud qavatlar ro'yxati (filtrlash uchun)
+  const availableFloors = Array.from(
+    new Set(rooms.map((r: any) => r.floor).filter((f: any) => f !== null && f !== undefined))
+  ).sort((a: any, b: any) => Number(a) - Number(b));
+
+  // Xonalar filtri va tabiiy (natural numeric) tartiblash (101, 102... 201...)
+  const filteredRooms = rooms
+    .filter((r: any) => {
+      if (filterRoomBuilding !== "ALL" && r.buildingId !== filterRoomBuilding) return false;
+      if (filterRoomFloor !== "ALL" && String(r.floor ?? "") !== filterRoomFloor) return false;
+      if (filterRoomDepartment === "UNASSIGNED" && r.department) return false;
+      if (filterRoomDepartment !== "ALL" && filterRoomDepartment !== "UNASSIGNED" && r.department !== filterRoomDepartment) return false;
+      if (roomSearchQuery.trim()) {
+        const q = roomSearchQuery.toLowerCase();
+        const matchName = (r.name || "").toLowerCase().includes(q);
+        const matchResp = (r.responsiblePerson || "").toLowerCase().includes(q);
+        const matchDep = (r.department || "").toLowerCase().includes(q);
+        const matchBuilding = (r.building?.name || "").toLowerCase().includes(q);
+        if (!matchName && !matchResp && !matchDep && !matchBuilding) return false;
+      }
+      return true;
+    })
+    .sort((a: any, b: any) => {
+      // 1. Bino nomi bo'yicha
+      const bComp = (a.building?.name || "").localeCompare(b.building?.name || "", undefined, { numeric: true, sensitivity: 'base' });
+      if (bComp !== 0) return bComp;
+      // 2. Qavat bo'yicha (1-qavat, 2-qavat...)
+      const fA = a.floor ?? 999;
+      const fB = b.floor ?? 999;
+      if (fA !== fB) return fA - fB;
+      // 3. Xona nomi / raqami bo'yicha tabiiy saralash (101, 102, 103...)
+      return (a.name || "").localeCompare(b.name || "", undefined, { numeric: true, sensitivity: 'base' });
+    });
+
+  // Xonalarni bino va qavat bo'yicha guruhlash
+  const groupedRooms = filteredRooms.reduce((acc: any, room: any) => {
+    const key = `${room.buildingId || "no_bld"}_${room.floor ?? "no_flr"}`;
+    if (!acc[key]) {
+      acc[key] = {
+        key,
+        buildingName: room.building?.name || "Binosiz",
+        floor: room.floor,
+        rooms: []
+      };
+    }
+    acc[key].rooms.push(room);
+    return acc;
+  }, {});
+
+  const roomGroupsArray: { key: string; buildingName: string; floor: number | null; rooms: any[] }[] = Object.values(groupedRooms);
+  roomGroupsArray.sort((a, b) => {
+    const bComp = (a.buildingName || "").localeCompare(b.buildingName || "", undefined, { numeric: true, sensitivity: 'base' });
+    if (bComp !== 0) return bComp;
+    const fA = a.floor ?? 999;
+    const fB = b.floor ?? 999;
+    return fA - fB;
+  });
+
+  // Umumiy modal ro'yxatlar uchun xonalarning saralangan nusxasi
+  const sortedRoomsList = [...rooms].sort((a: any, b: any) => {
+    const fA = a.floor ?? 999;
+    const fB = b.floor ?? 999;
+    if (fA !== fB) return fA - fB;
+    return (a.name || "").localeCompare(b.name || "", undefined, { numeric: true, sensitivity: 'base' });
+  });
+
+  const allDepartmentOptions = Array.from(new Set([
+    ...(initialDepartments || []).map((d: any) => d.name),
+    ...COMMON_DIVISIONS,
+    ...rooms.map((r: any) => r.department).filter(Boolean)
+  ])).sort();
+
   // 3. Xonalar bilan ishlash
   const handleSaveRoom = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -275,6 +368,23 @@ export default function InventoryClient({
       toast.error(res.error);
     } else {
       toast.success(`${selectedDeviceIds.length} ta qurilma ko'chirildi`);
+      window.location.reload();
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedDeviceIds.length === 0) return toast.error("Qurilmalar tanlanmagan");
+    if (!confirm(`Haqiqatan ham tanlangan ${selectedDeviceIds.length} ta qurilmani butunlay o'chirmoqchimisiz? Bu amalni ortga qaytarib bo'lmaydi!`)) return;
+
+    setLoading(true);
+    const res = await bulkDeleteDevices(selectedDeviceIds);
+    setLoading(false);
+
+    if (res.error) {
+      toast.error(res.error);
+    } else {
+      toast.success(`${res.count || selectedDeviceIds.length} ta qurilma muvaffaqiyatli o'chirildi`);
+      setSelectedDeviceIds([]);
       window.location.reload();
     }
   };
@@ -435,7 +545,7 @@ export default function InventoryClient({
   };
 
   const exportToCSV = () => {
-    const header = ["Kategoriya", "Nomi", "Modeli", "Seriya raqami", "Inventar kodi", "Bino", "Xona", "Xarakteristika", "Soni"];
+    const header = ["Kategoriya", "Nomi", "Modeli", "Seriya raqami", "Inventar kodi", "Bino", "Xona", "Kafedra / Bo'lim", "Xarakteristika", "Soni"];
     const rows = devices.map((d: any) => [
       d.category?.name || "-",
       d.name,
@@ -444,6 +554,7 @@ export default function InventoryClient({
       d.inventoryCode || "-",
       d.room?.building?.name || "-",
       d.room?.name || "-",
+      d.room?.department || "-",
       d.specifications || "-",
       "1"
     ]);
@@ -479,6 +590,8 @@ export default function InventoryClient({
         roomId,
         roomName: device.room?.name || "Xonaga biriktirilmagan",
         buildingName: device.room?.building?.name || "",
+        floor: device.room?.floor ?? null,
+        department: device.room?.department || "",
         devices: []
       };
     }
@@ -486,7 +599,20 @@ export default function InventoryClient({
     return acc;
   }, {});
 
-  const groupedArray = Object.values(groupedDevices);
+  const groupedArray = Object.values(groupedDevices).sort((a: any, b: any) => {
+    // 1. Biriktirilmagan xona eng oxirida
+    if (a.roomId === "unassigned") return 1;
+    if (b.roomId === "unassigned") return -1;
+    // 2. Bino nomi bo'yicha
+    const bComp = (a.buildingName || "").localeCompare(b.buildingName || "", undefined, { numeric: true, sensitivity: 'base' });
+    if (bComp !== 0) return bComp;
+    // 3. Qavat bo'yicha
+    const fA = a.floor ?? 999;
+    const fB = b.floor ?? 999;
+    if (fA !== fB) return fA - fB;
+    // 4. Xona nomi / raqami bo'yicha tabiiy saralash (101, 102... 201...)
+    return (a.roomName || "").localeCompare(b.roomName || "", undefined, { numeric: true, sensitivity: 'base' });
+  });
 
   // Pagination for groupedArray
   const ITEMS_PER_PAGE = 5; // Sahifadagi guruhlar (xonalar) soni
@@ -658,59 +784,151 @@ export default function InventoryClient({
 
       {/* Rooms Tab */}
       {activeTab === "rooms" && (
-        <div className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50">
-            <h2 className="font-semibold text-slate-800 dark:text-slate-200">Xonalar ro'yxati</h2>
-            <button 
-              onClick={() => { setRoomData({ id: "", name: "", floor: "", description: "", buildingId: "", responsiblePerson: "" }); setIsRoomModalOpen(true); }}
-              className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center gap-1.5"
-            >
-              <Plus className="w-4 h-4" /> Xona qo'shish
-            </button>
+        <div className="space-y-5">
+          {/* Filter & Action Bar */}
+          <div className="bg-white dark:bg-[#111827] p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input 
+                type="text" 
+                placeholder="Xona nomi, mas'ul shaxs yoki bo'lim..."
+                className="w-full pl-9 pr-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                value={roomSearchQuery}
+                onChange={(e) => setRoomSearchQuery(e.target.value)}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={filterRoomBuilding}
+                onChange={(e) => setFilterRoomBuilding(e.target.value)}
+                className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
+              >
+                <option value="ALL">Barcha binolar</option>
+                {buildings.map((b: any) => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </select>
+
+              <select
+                value={filterRoomFloor}
+                onChange={(e) => setFilterRoomFloor(e.target.value)}
+                className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
+              >
+                <option value="ALL">Barcha qavatlar</option>
+                {availableFloors.map((floorNum: any) => (
+                  <option key={floorNum} value={String(floorNum)}>{floorNum}-qavat</option>
+                ))}
+              </select>
+
+              <select
+                value={filterRoomDepartment}
+                onChange={(e) => setFilterRoomDepartment(e.target.value)}
+                className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
+              >
+                <option value="ALL">Barcha kafedra va bo'limlar</option>
+                <option value="UNASSIGNED">Biriktirilmagan</option>
+                {allDepartmentOptions.map((dep, idx) => (
+                  <option key={idx} value={dep}>{dep}</option>
+                ))}
+              </select>
+
+              <button 
+                onClick={() => { setRoomData({ id: "", name: "", floor: "", description: "", buildingId: "", responsiblePerson: "", department: "" }); setIsRoomModalOpen(true); }}
+                className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ml-auto md:ml-0 shadow-sm"
+              >
+                <Plus className="w-4 h-4" /> Xona qo'shish
+              </button>
+            </div>
           </div>
-          <table className="w-full text-left">
-            <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-xs uppercase font-semibold">
-              <tr>
-                <th className="px-6 py-3">Xona nomi</th>
-                <th className="px-6 py-3">Bino / Qavat</th>
-                <th className="px-6 py-3">Mas'ul shaxs</th>
-                <th className="px-6 py-3 text-center">Qurilmalar</th>
-                <th className="px-6 py-3 text-right">Amallar</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-              {rooms.map((r: any) => (
-                <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/20">
-                  <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-100">{r.name}</td>
-                  <td className="px-6 py-4 text-slate-500">
-                    <div>{r.building?.name}</div>
-                    {r.floor && <div className="text-xs">{r.floor}-qavat</div>}
-                  </td>
-                  <td className="px-6 py-4 text-slate-700 dark:text-slate-300">
-                    {r.responsiblePerson ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-sm font-medium border border-blue-100 dark:border-blue-800/30">
-                        {r.responsiblePerson}
+
+          {/* Room Groups (Bino & Qavat bo'yicha) */}
+          {roomGroupsArray.length === 0 ? (
+            <div className="bg-white dark:bg-[#111827] rounded-2xl p-12 text-center text-slate-500 border border-slate-200 dark:border-slate-800 shadow-sm">
+              Hozircha xonalar topilmadi.
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {roomGroupsArray.map((group) => (
+                <div key={group.key} className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+                  <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Building className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-sm">
+                        {group.buildingName} {group.floor ? `— ${group.floor}-qavat` : "— Qavat ko'rsatilmagan"}
                       </span>
-                    ) : (
-                      <span className="text-slate-400 italic text-sm">Biriktirilmagan</span>
-                    )}
-                  </td>
-                  <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-300">{r._count?.devices || 0}</td>
-                  <td className="px-6 py-4 text-right space-x-2">
-                    <button onClick={() => { setRoomData({...r, floor: r.floor?.toString() || "", responsiblePerson: r.responsiblePerson || ""}); setIsRoomModalOpen(true); }} className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg">
-                      <Edit className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => handleDeleteRoom(r.id)} className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
+                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 font-medium text-slate-700 dark:text-slate-300">
+                        {group.rooms.length} ta xona
+                      </span>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left">
+                      <thead className="bg-slate-50/50 dark:bg-slate-800/30 text-slate-500 text-xs uppercase font-semibold">
+                        <tr>
+                          <th className="px-4 py-3 w-12 text-center">№</th>
+                          <th className="px-6 py-3">Xona nomi</th>
+                          <th className="px-6 py-3">Kafedra / Bo'lim</th>
+                          <th className="px-6 py-3">Mas'ul shaxs</th>
+                          <th className="px-6 py-3 text-center">Qurilmalar</th>
+                          <th className="px-6 py-3 text-right">Amallar</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {group.rooms.map((r: any, idx: number) => (
+                          <tr key={r.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/20 transition-colors">
+                            <td className="px-4 py-4 text-center text-xs font-semibold text-slate-400">
+                              {idx + 1}
+                            </td>
+                            <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-100">
+                              {r.name}
+                            </td>
+                            <td className="px-6 py-4 text-slate-700 dark:text-slate-300">
+                              {r.department ? (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 text-sm font-medium border border-purple-100 dark:border-purple-800/30">
+                                  {r.department}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400 italic text-sm">Biriktirilmagan</span>
+                              )}
+                            </td>
+                            <td className="px-6 py-4 text-slate-700 dark:text-slate-300">
+                              {r.responsiblePerson ? (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-sm font-medium border border-blue-100 dark:border-blue-800/30">
+                                  {r.responsiblePerson}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400 italic text-sm">Biriktirilmagan</span>
+                              )}
+                            </td>
+                            <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-300">
+                              {r._count?.devices || 0}
+                            </td>
+                            <td className="px-6 py-4 text-right space-x-2">
+                              <button 
+                                onClick={() => { setRoomData({...r, floor: r.floor?.toString() || "", responsiblePerson: r.responsiblePerson || "", department: r.department || ""}); setIsRoomModalOpen(true); }} 
+                                className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
+                                title="Tahrirlash"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </button>
+                              <button 
+                                onClick={() => handleDeleteRoom(r.id)} 
+                                className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
+                                title="O'chirish"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               ))}
-              {rooms.length === 0 && (
-                <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-500">Hozircha xonalar qo'shilmagan.</td></tr>
-              )}
-            </tbody>
-          </table>
+            </div>
+          )}
         </div>
       )}
 
@@ -765,12 +983,27 @@ export default function InventoryClient({
               <Layers className="w-4 h-4" /> Xona bo'yicha qo'shish
             </button>
             {selectedDeviceIds.length > 0 && (
-              <button 
-                onClick={() => setIsBulkMoveModalOpen(true)}
-                className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2"
-              >
-                Ko'chirish ({selectedDeviceIds.length})
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button 
+                  onClick={() => setIsBulkMoveModalOpen(true)}
+                  className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
+                >
+                  Ko'chirish ({selectedDeviceIds.length})
+                </button>
+                <button 
+                  onClick={handleBulkDelete}
+                  disabled={loading}
+                  className="px-4 py-2 bg-red-600 text-white rounded-xl text-sm font-medium hover:bg-red-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
+                >
+                  <Trash2 className="w-4 h-4" /> {loading ? "O'chirilmoqda..." : `O'chirish (${selectedDeviceIds.length})`}
+                </button>
+                <button 
+                  onClick={() => setSelectedDeviceIds([])}
+                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-medium transition-colors"
+                >
+                  Bekor qilish
+                </button>
+              </div>
             )}
           </div>
 
@@ -792,11 +1025,16 @@ export default function InventoryClient({
                       ) : (
                         <ChevronRight className="w-5 h-5 text-slate-400" />
                       )}
-                      <div className="text-left">
+                      <div className="text-left flex flex-wrap items-center gap-2">
                         <h3 className="font-semibold text-slate-800 dark:text-slate-200 text-base">
                           {group.roomName} 
                           {group.buildingName && <span className="text-slate-500 font-normal text-sm ml-2">({group.buildingName})</span>}
                         </h3>
+                        {group.department && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 border border-purple-100 dark:border-purple-800/30">
+                            {group.department}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center gap-4">
@@ -812,8 +1050,22 @@ export default function InventoryClient({
                         <thead className="bg-white dark:bg-[#111827] text-slate-500 text-xs uppercase font-semibold">
                           <tr>
                             <th className="px-6 py-3 w-10">
-                              {/* Bulk check optional for header */}
+                              <input 
+                                type="checkbox" 
+                                checked={group.devices.length > 0 && group.devices.every((d: any) => selectedDeviceIds.includes(d.id))}
+                                onChange={(e) => {
+                                  const groupIds = group.devices.map((d: any) => d.id);
+                                  if (e.target.checked) {
+                                    setSelectedDeviceIds(prev => Array.from(new Set([...prev, ...groupIds])));
+                                  } else {
+                                    setSelectedDeviceIds(prev => prev.filter(id => !groupIds.includes(id)));
+                                  }
+                                }}
+                                className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                title="Ushbu xonadagi barcha qurilmalarni tanlash"
+                              />
                             </th>
+                            <th className="px-3 py-3 w-10 text-center text-xs">№</th>
                             <th className="px-6 py-3">Qurilma (Model)</th>
                             <th className="px-6 py-3">Kategoriya</th>
                             <th className="px-6 py-3">Seriya / Inventar</th>
@@ -821,7 +1073,7 @@ export default function InventoryClient({
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                          {group.devices.map((d: any) => (
+                          {group.devices.map((d: any, index: number) => (
                             <tr key={d.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
                               <td className="px-6 py-4">
                                 <input 
@@ -830,6 +1082,9 @@ export default function InventoryClient({
                                   onChange={() => toggleDeviceSelection(d.id)}
                                   className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                                 />
+                              </td>
+                              <td className="px-3 py-4 text-xs font-semibold text-slate-400 text-center">
+                                {index + 1}
                               </td>
                               <td className="px-6 py-4">
                                 <div className="font-medium text-slate-900 dark:text-slate-100">{d.name}</div>
@@ -920,7 +1175,7 @@ export default function InventoryClient({
                     rows={3}
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all resize-none"
                   />
-                  <p className="text-xs text-slate-400 mt-1">Bu shablon qurilma qo'shishda xarakteristika maydoniga avtomatik to'ldiriladi.</p>
+                  <p className="text-xs text-slate-400 mt-1">Shablon kiritish majburiy emas. Ba'zi qurilmalar uchun xarakteristika yozish shart bo'lmagani sababli, bu maydonni bo'sh qoldirishingiz mumkin.</p>
                 </div>
                 <div className="flex gap-2">
                   <button 
@@ -1030,7 +1285,7 @@ export default function InventoryClient({
         <form onSubmit={handleSaveRoom} className="space-y-4">
           <div>
             <label className="block text-sm font-medium mb-1">Xona nomi *</label>
-            <input required type="text" value={roomData.name} onChange={e => setRoomData({...roomData, name: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
+            <input required type="text" placeholder="Masalan: 101-xona yoki Kompyuter markazi" value={roomData.name} onChange={e => setRoomData({...roomData, name: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Qaysi binoda *</label>
@@ -1038,6 +1293,28 @@ export default function InventoryClient({
               <option value="">Bino tanlang...</option>
               {buildings.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Kafedra yoki bo'lim (ixtiyoriy)</label>
+            <input 
+              type="text" 
+              list="room-departments-list" 
+              placeholder="Kafedra yoki bo'limni tanlang yoki yozing..." 
+              value={roomData.department} 
+              onChange={e => setRoomData({...roomData, department: e.target.value})} 
+              className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" 
+            />
+            <datalist id="room-departments-list">
+              {initialDepartments?.map((d: any) => (
+                <option key={d.id} value={d.name}>{`🎓 ${d.name}`}</option>
+              ))}
+              {COMMON_DIVISIONS.map((div, i) => (
+                <option key={i} value={div}>{`🏢 ${div}`}</option>
+              ))}
+            </datalist>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Ro'yxatdan mavjud kafedra/bo'limni tanlashingiz yoki yangi nom kiritishingiz mumkin.
+            </p>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -1102,7 +1379,7 @@ export default function InventoryClient({
                 <option value="">Xona tanlanmagan</option>
                 {buildings.map((b: any) => (
                   <optgroup key={b.id} label={b.name}>
-                    {rooms.filter((r: any) => r.buildingId === b.id).map((r: any) => (
+                    {sortedRoomsList.filter((r: any) => r.buildingId === b.id).map((r: any) => (
                       <option key={r.id} value={r.id}>{r.name}</option>
                     ))}
                   </optgroup>
@@ -1156,7 +1433,7 @@ export default function InventoryClient({
                 disabled={!bulkBuildingId}
               >
                 <option value="">Xona tanlang...</option>
-                {rooms.filter((r: any) => r.buildingId === bulkBuildingId).map((r: any) => (
+                {sortedRoomsList.filter((r: any) => r.buildingId === bulkBuildingId).map((r: any) => (
                   <option key={r.id} value={r.id}>{r.name}</option>
                 ))}
               </select>
@@ -1299,7 +1576,7 @@ export default function InventoryClient({
               <option value="">Xona tanlanmagan</option>
               {buildings.map((b: any) => (
                 <optgroup key={b.id} label={b.name}>
-                  {rooms.filter((r: any) => r.buildingId === b.id).map((r: any) => (
+                  {sortedRoomsList.filter((r: any) => r.buildingId === b.id).map((r: any) => (
                     <option key={r.id} value={r.id}>{r.name}</option>
                   ))}
                 </optgroup>

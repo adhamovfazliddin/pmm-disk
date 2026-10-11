@@ -193,6 +193,7 @@ const roomSchema = z.object({
   floor: z.coerce.number().optional().nullable(),
   description: z.string().optional(),
   responsiblePerson: z.string().optional().nullable(),
+  department: z.string().optional().nullable(),
   buildingId: z.string().min(1, "Bino tanlanishi shart"),
 });
 
@@ -221,6 +222,7 @@ export async function createRoom(data: unknown) {
         floor: parsed.data.floor,
         description: parsed.data.description,
         responsiblePerson: parsed.data.responsiblePerson,
+        department: parsed.data.department || null,
         buildingId: parsed.data.buildingId,
       }
     });
@@ -244,6 +246,7 @@ export async function updateRoom(id: string, data: unknown) {
         floor: parsed.data.floor,
         description: parsed.data.description,
         responsiblePerson: parsed.data.responsiblePerson,
+        department: parsed.data.department || null,
         buildingId: parsed.data.buildingId,
       }
     });
@@ -373,6 +376,21 @@ export async function bulkMoveDevices(deviceIds: string[], targetRoomId: string 
     });
     revalidatePath("/admin/inventory");
     return { success: true };
+  } catch (error: any) {
+    return { error: error.message || "Xatolik yuz berdi" };
+  }
+}
+
+export async function bulkDeleteDevices(deviceIds: string[]) {
+  await checkAdmin();
+  try {
+    const deleted = await prisma.device.deleteMany({
+      where: {
+        id: { in: deviceIds }
+      }
+    });
+    revalidatePath("/admin/inventory");
+    return { success: true, count: deleted.count };
   } catch (error: any) {
     return { error: error.message || "Xatolik yuz berdi" };
   }

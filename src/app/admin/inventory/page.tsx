@@ -3,7 +3,7 @@ import InventoryClient from "./InventoryClient";
 
 export default async function InventoryPage() {
   // Barcha boshlang'ich ma'lumotlarni serverda yuklaymiz
-  const [categories, buildings, rooms, devices] = await Promise.all([
+  const [categories, buildings, rooms, devices, departments] = await Promise.all([
     prisma.deviceCategory.findMany({
       orderBy: { name: 'asc' },
       include: { _count: { select: { devices: true } } }
@@ -32,6 +32,11 @@ export default async function InventoryPage() {
           include: { building: true }
         }
       }
+    }),
+    prisma.user.findMany({
+      where: { role: 'DEPARTMENT' },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' }
     })
   ]);
 
@@ -41,6 +46,7 @@ export default async function InventoryPage() {
       initialBuildings={buildings}
       initialRooms={rooms}
       initialDevices={devices}
+      initialDepartments={departments}
     />
   );
 }
