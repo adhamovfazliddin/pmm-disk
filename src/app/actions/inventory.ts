@@ -30,7 +30,7 @@ export async function getCategories() {
   });
 }
 
-export async function createCategory(name: string, specTemplate?: string) {
+export async function createCategory(name: string, defaultName?: string, defaultModel?: string, specTemplate?: string) {
   await checkAdmin();
   if (!name || name.trim() === "") return { error: "Kategoriya nomi kiritilmagan" };
   
@@ -39,7 +39,12 @@ export async function createCategory(name: string, specTemplate?: string) {
     if (existing) return { error: "Bunday kategoriya mavjud" };
 
     const category = await prisma.deviceCategory.create({
-      data: { name: name.trim(), specTemplate: specTemplate?.trim() || null }
+      data: { 
+        name: name.trim(), 
+        defaultName: defaultName?.trim() || null,
+        defaultModel: defaultModel?.trim() || null,
+        specTemplate: specTemplate?.trim() || null 
+      }
     });
     revalidatePath("/admin/inventory");
     return { success: true, data: category };
@@ -48,7 +53,7 @@ export async function createCategory(name: string, specTemplate?: string) {
   }
 }
 
-export async function updateCategory(id: string, name: string, specTemplate?: string) {
+export async function updateCategory(id: string, name: string, defaultName?: string, defaultModel?: string, specTemplate?: string) {
   await checkAdmin();
   if (!name || name.trim() === "") return { error: "Kategoriya nomi kiritilmagan" };
   
@@ -63,7 +68,12 @@ export async function updateCategory(id: string, name: string, specTemplate?: st
 
     const category = await prisma.deviceCategory.update({
       where: { id },
-      data: { name: name.trim(), specTemplate: specTemplate?.trim() || null }
+      data: { 
+        name: name.trim(), 
+        defaultName: defaultName?.trim() || null,
+        defaultModel: defaultModel?.trim() || null,
+        specTemplate: specTemplate?.trim() || null 
+      }
     });
     revalidatePath("/admin/inventory");
     return { success: true, data: category };

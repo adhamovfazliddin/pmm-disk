@@ -87,6 +87,8 @@ export default function InventoryClient({
   
   // Forms
   const [categoryName, setCategoryName] = useState("");
+  const [categoryDefaultName, setCategoryDefaultName] = useState("");
+  const [categoryDefaultModel, setCategoryDefaultModel] = useState("");
   const [categorySpecTemplate, setCategorySpecTemplate] = useState("");
   const [buildingData, setBuildingData] = useState({ id: "", name: "", address: "", description: "" });
   const [roomData, setRoomData] = useState({ id: "", name: "", floor: "", description: "", buildingId: "", responsiblePerson: "", department: "" });
@@ -125,9 +127,9 @@ export default function InventoryClient({
     
     let res;
     if (editingCategoryId) {
-      res = await updateCategory(editingCategoryId, categoryName, categorySpecTemplate);
+      res = await updateCategory(editingCategoryId, categoryName, categoryDefaultName, categoryDefaultModel, categorySpecTemplate);
     } else {
-      res = await createCategory(categoryName, categorySpecTemplate);
+      res = await createCategory(categoryName, categoryDefaultName, categoryDefaultModel, categorySpecTemplate);
     }
     
     setLoading(false);
@@ -137,6 +139,8 @@ export default function InventoryClient({
     } else {
       toast.success(editingCategoryId ? "Kategoriya yangilandi" : "Kategoriya qo'shildi");
       setCategoryName("");
+      setCategoryDefaultName("");
+      setCategoryDefaultModel("");
       setCategorySpecTemplate("");
       setEditingCategoryId(null);
       window.location.reload();
@@ -145,6 +149,8 @@ export default function InventoryClient({
 
   const handleCancelEditCategory = () => {
     setCategoryName("");
+    setCategoryDefaultName("");
+    setCategoryDefaultModel("");
     setCategorySpecTemplate("");
     setEditingCategoryId(null);
   };
@@ -1156,13 +1162,34 @@ export default function InventoryClient({
               </h3>
               <form onSubmit={handleSaveCategory} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Kategoriya nomi</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Kategoriya nomi *</label>
                   <input 
                     required
                     type="text" 
                     value={categoryName}
                     onChange={(e) => setCategoryName(e.target.value)}
-                    placeholder="Masalan: Proyektor"
+                    placeholder="Masalan: Monoblok yoki Proyektor"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Standart qurilma nomi (ixtiyoriy)</label>
+                  <input 
+                    type="text" 
+                    value={categoryDefaultName}
+                    onChange={(e) => setCategoryDefaultName(e.target.value)}
+                    placeholder="Masalan: Lenovo, Epson, HP..."
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                  />
+                  <p className="text-xs text-slate-400 mt-1">Xona bo'yicha qo'shishda avtomatik to'ldiriladi.</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Standart modeli (ixtiyoriy)</label>
+                  <input 
+                    type="text" 
+                    value={categoryDefaultModel}
+                    onChange={(e) => setCategoryDefaultModel(e.target.value)}
+                    placeholder="Masalan: IdeaCentre 3, EB-X49..."
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                   />
                 </div>
@@ -1171,11 +1198,11 @@ export default function InventoryClient({
                   <textarea
                     value={categorySpecTemplate}
                     onChange={(e) => setCategorySpecTemplate(e.target.value)}
-                    placeholder="CPU: Intel i5, RAM: 8GB, HDD: 512GB SSD..."
+                    placeholder="CPU: Core i5, RAM: 8GB, SSD: 512GB..."
                     rows={3}
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all resize-none"
                   />
-                  <p className="text-xs text-slate-400 mt-1">Shablon kiritish majburiy emas. Ba'zi qurilmalar uchun xarakteristika yozish shart bo'lmagani sababli, bu maydonni bo'sh qoldirishingiz mumkin.</p>
+                  <p className="text-xs text-slate-400 mt-1">Xona bo'yicha qo'shishda avtomatik to'ldiriladi.</p>
                 </div>
                 <div className="flex gap-2">
                   <button 
@@ -1187,81 +1214,94 @@ export default function InventoryClient({
                   </button>
                   {editingCategoryId && (
                     <button 
-                      type="button"
-                      onClick={handleCancelEditCategory}
-                      className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-                    >
-                      Bekor qilish
-                    </button>
-                  )}
-                </div>
-              </form>
-
-              {categories.length === 0 && (
-                <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800">
-                  <p className="text-sm text-slate-500 mb-3">Kategoriyalar ro'yxati bo'shmi?</p>
-                  <button 
-                    onClick={handleSeedCategories}
-                    disabled={loading}
-                    className="w-full py-2 bg-slate-800 dark:bg-white text-white dark:text-slate-900 rounded-xl text-sm font-medium hover:bg-slate-700 dark:hover:bg-slate-100 transition-colors"
+                    type="button"
+                    onClick={handleCancelEditCategory}
+                    className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
                   >
-                    Standart kategoriyalarni kiritish
+                    Bekor qilish
                   </button>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            </form>
+
+            {categories.length === 0 && (
+              <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800">
+                <p className="text-sm text-slate-500 mb-3">Kategoriyalar ro'yxati bo'shmi?</p>
+                <button 
+                  onClick={handleSeedCategories}
+                  disabled={loading}
+                  className="w-full py-2 bg-slate-800 dark:bg-white text-white dark:text-slate-900 rounded-xl text-sm font-medium hover:bg-slate-700 dark:hover:bg-slate-100 transition-colors"
+                >
+                  Standart kategoriyalarni kiritish
+                </button>
+              </div>
+            )}
           </div>
-          
-          <div className="md:col-span-2">
-            <div className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
-              <table className="w-full text-left">
-                <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-xs uppercase font-semibold">
-                  <tr>
-                    <th className="px-6 py-3">Kategoriya nomi</th>
-                    <th className="px-6 py-3">Shablon</th>
-                    <th className="px-6 py-3 text-center">Qurilmalar</th>
-                    <th className="px-6 py-3 text-right">Amal</th>
+        </div>
+        
+        <div className="md:col-span-2">
+          <div className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <table className="w-full text-left">
+              <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-xs uppercase font-semibold">
+                <tr>
+                  <th className="px-6 py-3">Kategoriya nomi</th>
+                  <th className="px-6 py-3">Standart nomi / Modeli</th>
+                  <th className="px-6 py-3">Shablon</th>
+                  <th className="px-6 py-3 text-center">Qurilmalar</th>
+                  <th className="px-6 py-3 text-right">Amal</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                {categories.map((c: any) => (
+                  <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/20">
+                    <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-100">{c.name}</td>
+                    <td className="px-6 py-4 text-xs text-slate-600 dark:text-slate-400">
+                      {c.defaultName || c.defaultModel ? (
+                        <div className="flex flex-col gap-0.5">
+                          {c.defaultName && <span className="font-semibold text-slate-800 dark:text-slate-200">{c.defaultName}</span>}
+                          {c.defaultModel && <span className="text-slate-500">{c.defaultModel}</span>}
+                        </div>
+                      ) : (
+                        <span className="text-slate-300 dark:text-slate-600 italic">—</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 max-w-[200px]">
+                      {c.specTemplate 
+                        ? <span className="text-xs text-slate-500 dark:text-slate-400 truncate block" title={c.specTemplate}>{c.specTemplate}</span>
+                        : <span className="text-xs text-slate-300 dark:text-slate-600 italic">—</span>
+                      }
+                    </td>
+                    <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-300">{c._count?.devices || 0}</td>
+                    <td className="px-6 py-4 text-right space-x-2">
+                      <button 
+                        onClick={() => {
+                          setCategoryName(c.name);
+                          setCategoryDefaultName(c.defaultName || "");
+                          setCategoryDefaultModel(c.defaultModel || "");
+                          setCategorySpecTemplate(c.specTemplate || "");
+                          setEditingCategoryId(c.id);
+                        }}
+                        className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
+                        title="Tahrirlash"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                      <button 
+                        onClick={() => handleDeleteCategory(c.id)} 
+                        className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
+                        title="O'chirish"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                  {categories.map((c: any) => (
-                    <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/20">
-                      <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-100">{c.name}</td>
-                      <td className="px-6 py-4 max-w-[200px]">
-                        {c.specTemplate 
-                          ? <span className="text-xs text-slate-500 dark:text-slate-400 truncate block" title={c.specTemplate}>{c.specTemplate}</span>
-                          : <span className="text-xs text-slate-300 dark:text-slate-600 italic">—</span>
-                        }
-                      </td>
-                      <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-300">{c._count?.devices || 0}</td>
-                      <td className="px-6 py-4 text-right space-x-2">
-                        <button 
-                          onClick={() => {
-                            setCategoryName(c.name);
-                            setCategorySpecTemplate(c.specTemplate || "");
-                            setEditingCategoryId(c.id);
-                          }}
-                          className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
-                          title="Tahrirlash"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button 
-                          onClick={() => handleDeleteCategory(c.id)} 
-                          className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
-                          title="O'chirish"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {categories.length === 0 && (
-                    <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-500">Hozircha kategoriyalar qo'shilmagan.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                ))}
+                {categories.length === 0 && (
+                  <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-500">Hozircha kategoriyalar qo'shilmagan.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
           </div>
         </div>
       )}
@@ -1340,7 +1380,8 @@ export default function InventoryClient({
                 setDeviceData({
                   ...deviceData,
                   categoryId: e.target.value,
-                  // Faqat yangi qurilma qo'shishda va xarakteristika bo'sh bo'lsa to'ldiradi
+                  name: !deviceData.id && !deviceData.name ? (selectedCat?.defaultName || selectedCat?.name || "") : deviceData.name,
+                  model: !deviceData.id && !deviceData.model ? (selectedCat?.defaultModel || "") : deviceData.model,
                   specifications: !deviceData.id && !deviceData.specifications
                     ? (selectedCat?.specTemplate || "")
                     : deviceData.specifications
@@ -1466,10 +1507,9 @@ export default function InventoryClient({
                           newRows[index] = {
                             ...newRows[index],
                             categoryId: e.target.value,
-                            // Agar specifications bo'sh bo'lsa, shablonni avtomatik to'ldiradi
-                            specifications: !newRows[index].specifications
-                              ? (selectedCat?.specTemplate || "")
-                              : newRows[index].specifications
+                            name: selectedCat ? (selectedCat.defaultName || selectedCat.name) : newRows[index].name,
+                            model: selectedCat ? (selectedCat.defaultModel || "") : newRows[index].model,
+                            specifications: selectedCat ? (selectedCat.specTemplate || "") : newRows[index].specifications
                           };
                           setBulkRows(newRows);
                         }}

@@ -236,6 +236,8 @@ model RateLimit {
 model DeviceCategory {
   id           String   @id @default(cuid())
   name         String   @unique
+  defaultName  String?  // Standart qurilma nomi (masalan: Lenovo, Epson)
+  defaultModel String?  // Standart model (masalan: IdeaCentre 3, EB-X49)
   specTemplate String?  // Standart xarakteristika shabloni
   createdAt    DateTime @default(now())
   devices      Device[]
