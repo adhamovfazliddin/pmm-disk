@@ -116,6 +116,7 @@ export default function InventoryClient({
   
   // Kategoriya tahrirlash state
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [categorySyncDevices, setCategorySyncDevices] = useState(false);
 
   // Loading state
   const [loading, setLoading] = useState(false);
@@ -127,7 +128,14 @@ export default function InventoryClient({
     
     let res;
     if (editingCategoryId) {
-      res = await updateCategory(editingCategoryId, categoryName, categoryDefaultName, categoryDefaultModel, categorySpecTemplate);
+      res = await updateCategory(
+        editingCategoryId, 
+        categoryName, 
+        categoryDefaultName, 
+        categoryDefaultModel, 
+        categorySpecTemplate,
+        categorySyncDevices
+      );
     } else {
       res = await createCategory(categoryName, categoryDefaultName, categoryDefaultModel, categorySpecTemplate);
     }
@@ -137,12 +145,17 @@ export default function InventoryClient({
     if (res.error) {
       toast.error(res.error);
     } else {
-      toast.success(editingCategoryId ? "Kategoriya yangilandi" : "Kategoriya qo'shildi");
+      toast.success(
+        editingCategoryId 
+          ? (categorySyncDevices ? "Kategoriya va barcha qurilmalar yangilandi" : "Kategoriya yangilandi") 
+          : "Kategoriya qo'shildi"
+      );
       setCategoryName("");
       setCategoryDefaultName("");
       setCategoryDefaultModel("");
       setCategorySpecTemplate("");
       setEditingCategoryId(null);
+      setCategorySyncDevices(false);
       window.location.reload();
     }
   };
@@ -153,6 +166,7 @@ export default function InventoryClient({
     setCategoryDefaultModel("");
     setCategorySpecTemplate("");
     setEditingCategoryId(null);
+    setCategorySyncDevices(false);
   };
 
   const handleDeleteCategory = async (id: string) => {
@@ -167,9 +181,9 @@ export default function InventoryClient({
 
   const handleSeedCategories = async () => {
     setLoading(true);
-    const res = await seedDefaultCategories();
+    const res: any = await seedDefaultCategories();
     setLoading(false);
-    if (res.error) toast.error(res.error);
+    if (res?.error) toast.error(res.error);
     else {
       toast.success("Standart kategoriyalar qo'shildi! Sahifani yangilang.");
       window.location.reload();
@@ -552,22 +566,35 @@ export default function InventoryClient({
 
   const exportToCSV = () => {
     const header = ["Kategoriya", "Nomi", "Modeli", "Seriya raqami", "Inventar kodi", "Bino", "Xona", "Kafedra / Bo'lim", "Xarakteristika", "Soni"];
-    const rows = devices.map((d: any) => [
-      d.category?.name || "-",
-      d.name,
-      d.model || "-",
-      d.serialNumber || "-",
-      d.inventoryCode || "-",
-      d.room?.building?.name || "-",
-      d.room?.name || "-",
-      d.room?.department || "-",
-      d.specifications || "-",
-      "1"
-    ]);
+    const rows = devices.map((d: any) => {
+      // Smart fallback agar qurilmada xarakteristika bo'sh bo'lsa
+      const rawSpec = d.specifications && d.specifications.trim() 
+        ? d.specifications 
+        : (d.category?.specTemplate || "-");
+      // Excel jadvallari buzilmasligi uchun tab va newline larni tozalash
+      const cleanSpec = String(rawSpec).replace(/[\t\r]+/g, " ").replace(/\n+/g, " ").trim();
+
+      const rawModel = d.model && d.model.trim()
+        ? d.model
+        : (d.category?.defaultModel || "-");
+
+      return [
+        d.category?.name || "-",
+        d.name,
+        rawModel,
+        d.serialNumber || "-",
+        d.inventoryCode || "-",
+        d.room?.building?.name || "-",
+        d.room?.name || "-",
+        d.room?.department || "-",
+        cleanSpec,
+        "1"
+      ];
+    });
     
     // Excel to'g'ri tushunishi uchun BOM va nuqtali vergul (;) dan foydalanamiz
     const csvContent = "\uFEFF" + [header, ...rows]
-      .map(row => row.map(item => `"${String(item).replace(/"/g, '""')}"`).join(";"))
+      .map(row => row.map((item: any) => `"${String(item).replace(/"/g, '""')}"`).join(";"))
       .join("\n");
       
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
@@ -1204,6 +1231,26 @@ export default function InventoryClient({
                   />
                   <p className="text-xs text-slate-400 mt-1">Xona bo'yicha qo'shishda avtomatik to'ldiriladi.</p>
                 </div>
+                {editingCategoryId && (
+                  <div className="p-3 bg-blue-50/80 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/60 rounded-xl">
+                    <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={categorySyncDevices}
+                        onChange={(e) => setCategorySyncDevices(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 dark:border-slate-600"
+                      />
+                      <div className="text-xs">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200 block">
+                          Mavjud qurilmalarni ham yangilash
+                        </span>
+                        <span className="text-slate-600 dark:text-slate-400 mt-0.5 block leading-relaxed">
+                          Ushbu kategoriyadagi barcha {categories.find((c: any) => c.id === editingCategoryId)?._count?.devices || 0} ta qurilmaning xarakteristikasini ham ushbu yangi shablonga o'zgartirish.
+                        </span>
+                      </div>
+                    </label>
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <button 
                     type="submit" 
@@ -1280,6 +1327,7 @@ export default function InventoryClient({
                           setCategoryDefaultModel(c.defaultModel || "");
                           setCategorySpecTemplate(c.specTemplate || "");
                           setEditingCategoryId(c.id);
+                          setCategorySyncDevices(false);
                         }}
                         className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
                         title="Tahrirlash"
