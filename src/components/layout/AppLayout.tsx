@@ -3,7 +3,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Menu,  LogOut, LayoutDashboard, Users, FileText, Sun, Moon, Settings, Building, BookOpen, Library, Link2, Package  } from "lucide-react";
+import { Menu, LogOut, LayoutDashboard, Users, FileText, Sun, Moon, Settings, Building, BookOpen, Library, Link2, Package, DoorOpen } from "lucide-react";
 import { logout } from "@/app/actions/auth";
 import { useLanguage } from "@/lib/i18n";
 import { useTheme } from "next-themes";
@@ -36,17 +36,17 @@ export default function AppLayout({ children, role, email, name, department, pen
   }, []);
 
   return (
-    <div className="flex h-screen bg-transparent transition-colors">
+    <div className="flex h-screen bg-transparent transition-colors print:block print:h-auto">
       {/* Sidebar (Desktop) */}
       {/* Mobile Overlay */}
         {isMobileMenuOpen && (
           <div 
-            className="fixed inset-0 z-[60] bg-black/50 md:hidden backdrop-blur-sm animate-in fade-in" 
+            className="fixed inset-0 z-[60] bg-black/50 md:hidden backdrop-blur-sm animate-in fade-in print:hidden" 
             onClick={() => setIsMobileMenuOpen(false)}
           />
         )}
         
-        <aside className={`fixed inset-y-0 left-0 z-[70] w-64 bg-gray-100 dark:bg-[#0D131F] border-r border-gray-200 shadow-2xl md:shadow-sm dark:border-slate-800/80 flex flex-col transition-transform duration-300 md:relative md:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <aside className={`fixed inset-y-0 left-0 z-[70] w-64 bg-gray-100 dark:bg-[#0D131F] border-r border-gray-200 shadow-2xl md:shadow-sm dark:border-slate-800/80 flex flex-col transition-transform duration-300 md:relative md:translate-x-0 print:hidden ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="p-4 border-b border-dashed border-gray-300 dark:border-gray-700 flex items-center gap-3">
           <Image src="/logo.png" alt="ARCPE Logo" width={40} height={40} className="rounded-md object-contain" />
           <span className="font-bold text-gray-800 dark:text-gray-100 text-sm leading-tight">{t('title')}</span>
@@ -122,6 +122,32 @@ export default function AppLayout({ children, role, email, name, department, pen
                 <Link2 className={`w-5 h-5 ${pathname === '/dashboard/my-resources' ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}`} />
                 {t('myResourcesTitle') || "Mening Resurslarim"}
               </Link>
+              {role === "DEPARTMENT" && (
+                <>
+                  <Link onClick={() => setIsMobileMenuOpen(false)}
+                    href="/dashboard/my-teachers"
+                    className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+                      pathname === '/dashboard/my-teachers'
+                        ? 'bg-blue-50 text-blue-600 font-semibold dark:bg-blue-900/30 dark:text-blue-400'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <Users className={`w-5 h-5 ${pathname === '/dashboard/my-teachers' ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}`} />
+                    {t('myTeachersTitle') || "Mening o'qituvchilarim"}
+                  </Link>
+                  <Link onClick={() => setIsMobileMenuOpen(false)}
+                    href="/dashboard/rooms"
+                    className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+                      pathname === '/dashboard/rooms'
+                        ? 'bg-blue-50 text-blue-600 font-semibold dark:bg-blue-900/30 dark:text-blue-400'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    <DoorOpen className={`w-5 h-5 ${pathname === '/dashboard/rooms' ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}`} />
+                    {t('departmentRoomsTitle') || "Kafedra xonalari"}
+                  </Link>
+                </>
+              )}
             </>
           )}
 
@@ -201,9 +227,9 @@ export default function AppLayout({ children, role, email, name, department, pen
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col overflow-hidden">
+      <main className="flex-1 flex flex-col overflow-hidden print:block print:overflow-visible">
         {/* Mobile Header */}
-        <header className="bg-white dark:bg-[#0D131F] border-b border-slate-200/80 dark:border-slate-800/80 shadow-sm p-4 flex justify-between items-center md:hidden transition-colors z-20">
+        <header className="bg-white dark:bg-[#0D131F] border-b border-slate-200/80 dark:border-slate-800/80 shadow-sm p-4 flex justify-between items-center md:hidden transition-colors z-20 print:hidden">
            <div className="flex items-center gap-2">
              <button 
                onClick={() => setIsMobileMenuOpen(true)}
@@ -260,11 +286,13 @@ export default function AppLayout({ children, role, email, name, department, pen
              </div>
            </div>
         </header>
-        <div className="flex-1 overflow-auto p-4 md:p-8 pb-20 md:pb-8 bg-transparent transition-colors">
+        <div className="flex-1 overflow-auto p-4 md:p-8 pb-20 md:pb-8 bg-transparent transition-colors print:overflow-visible print:p-0">
           {children}
         </div>
         
-        <MobileBottomNav role={role} pendingCount={pendingCount} />
+        <div className="print:hidden">
+          <MobileBottomNav role={role} pendingCount={pendingCount} />
+        </div>
       </main>
     </div>
   );

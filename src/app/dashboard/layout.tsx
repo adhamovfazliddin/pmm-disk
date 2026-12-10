@@ -11,11 +11,15 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     redirect("/login");
   }
   
-  let user = null;
+  let user: { email: string; name: string; department: { name: string } | null } | null = null;
   try {
     user = await prisma.user.findUnique({ 
       where: { id: session.userId as string },
-      include: { department: { select: { name: true } } }
+      select: {
+        email: true,
+        name: true,
+        department: { select: { name: true } }
+      }
     });
   } catch (err) {
     console.error("Database connection error in layout:", err);

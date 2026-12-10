@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useLanguage } from "@/lib/i18n";
-import { Plus, Edit, Trash2, Search, Download, Upload, Package, Building, DoorOpen, Laptop, Settings, X, Layers, ChevronDown, ChevronRight } from "lucide-react";
+import { Plus, Edit, Trash2, Search, Download, Upload, Package, Building, DoorOpen, Laptop, Settings, X, Layers, ChevronDown, ChevronRight, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { 
   createCategory, deleteCategory, updateCategory, seedDefaultCategories,
@@ -49,6 +51,7 @@ export default function InventoryClient({
   initialDepartments = []
 }: any) {
   const { t } = useLanguage();
+  const router = useRouter();
   
   // Tab state ni saqlab qolish
   const [activeTab, setActiveTab] = useState<Tab>("overview");
@@ -70,7 +73,43 @@ export default function InventoryClient({
   const [categories, setCategories] = useState(initialCategories);
   const [buildings, setBuildings] = useState(initialBuildings);
   const [rooms, setRooms] = useState(initialRooms);
-  const [devices, setDevices] = useState(initialDevices);
+  const [rawDevices, setRawDevices] = useState(initialDevices);
+
+  useEffect(() => {
+    setCategories(initialCategories);
+  }, [initialCategories]);
+
+  useEffect(() => {
+    setBuildings(initialBuildings);
+  }, [initialBuildings]);
+
+  useEffect(() => {
+    setRooms(initialRooms);
+  }, [initialRooms]);
+
+  useEffect(() => {
+    setRawDevices(initialDevices);
+  }, [initialDevices]);
+
+  const categoriesById = useMemo(
+    () => new Map<string, any>(categories.map((c: any) => [c.id, c])),
+    [categories]
+  );
+
+  const roomsById = useMemo(
+    () => new Map<string, any>(rooms.map((r: any) => [r.id, r])),
+    [rooms]
+  );
+
+  const devices = useMemo(
+    () =>
+      rawDevices.map((d: any) => ({
+        ...d,
+        category: d.category ?? categoriesById.get(d.categoryId) ?? null,
+        room: d.room ?? (d.roomId ? roomsById.get(d.roomId) ?? null : null),
+      })),
+    [rawDevices, categoriesById, roomsById]
+  );
   
   // Modals
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -156,7 +195,7 @@ export default function InventoryClient({
       setCategorySpecTemplate("");
       setEditingCategoryId(null);
       setCategorySyncDevices(false);
-      window.location.reload();
+      router.refresh();
     }
   };
 
@@ -186,7 +225,7 @@ export default function InventoryClient({
     if (res?.error) toast.error(res.error);
     else {
       toast.success("Standart kategoriyalar qo'shildi! Sahifani yangilang.");
-      window.location.reload();
+      router.refresh();
     }
   };
 
@@ -206,7 +245,7 @@ export default function InventoryClient({
       toast.error(res.error);
     } else {
       toast.success("Bino saqlandi");
-      window.location.reload();
+      router.refresh();
     }
   };
 
@@ -214,7 +253,7 @@ export default function InventoryClient({
     if (!confirm("O'chirishga ishonchingiz komilmi? Undagi barcha xonalar o'chib ketadi!")) return;
     const res = await deleteBuilding(id);
     if (res.error) toast.error(res.error);
-    else window.location.reload();
+    else router.refresh();
   };
 
   
@@ -306,7 +345,7 @@ export default function InventoryClient({
       toast.error(res.error);
     } else {
       toast.success("Xona saqlandi");
-      window.location.reload();
+      router.refresh();
     }
   };
 
@@ -314,7 +353,7 @@ export default function InventoryClient({
     if (!confirm("O'chirishga ishonchingiz komilmi?")) return;
     const res = await deleteRoom(id);
     if (res.error) toast.error(res.error);
-    else window.location.reload();
+    else router.refresh();
   };
 
   // 4. Qurilmalar bilan ishlash
@@ -358,7 +397,7 @@ export default function InventoryClient({
       toast.error(errorMsg || "Xatolik yuz berdi");
     } else {
       toast.success(deviceData.id ? "Qurilma saqlandi" : `${deviceData.quantity} ta qurilma muvaffaqiyatli qo'shildi`);
-      window.location.reload();
+      router.refresh();
     }
   };
 
@@ -366,7 +405,7 @@ export default function InventoryClient({
     if (!confirm("O'chirishga ishonchingiz komilmi?")) return;
     const res = await deleteDevice(id);
     if (res.error) toast.error(res.error);
-    else window.location.reload();
+    else router.refresh();
   };
 
   const toggleDeviceSelection = (id: string) => {
@@ -388,7 +427,7 @@ export default function InventoryClient({
       toast.error(res.error);
     } else {
       toast.success(`${selectedDeviceIds.length} ta qurilma ko'chirildi`);
-      window.location.reload();
+      router.refresh();
     }
   };
 
@@ -405,7 +444,7 @@ export default function InventoryClient({
     } else {
       toast.success(`${res.count || selectedDeviceIds.length} ta qurilma muvaffaqiyatli o'chirildi`);
       setSelectedDeviceIds([]);
-      window.location.reload();
+      router.refresh();
     }
   };
 
@@ -450,7 +489,7 @@ export default function InventoryClient({
       setBulkBuildingId("");
       setBulkRows([emptyBulkRow()]);
       setIsBulkModalOpen(false);
-      window.location.reload();
+      router.refresh();
     }
   };
 
@@ -552,7 +591,7 @@ export default function InventoryClient({
         } else {
           toast.success(`${res.count} ta qurilma muvaffaqiyatli import qilindi!`);
           setIsImportModalOpen(false);
-          window.location.reload();
+          router.refresh();
         }
 
       } catch (error) {
@@ -937,17 +976,26 @@ export default function InventoryClient({
                             <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-300">
                               {r._count?.devices || 0}
                             </td>
-                            <td className="px-6 py-4 text-right space-x-2">
+                            <td className="px-6 py-4 text-right space-x-2 whitespace-nowrap">
+                              <Link
+                                href={`/admin/inventory/rooms/${r.id}/passport`}
+                                target="_blank"
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-900/20 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 rounded-lg transition-colors align-middle"
+                                title="Xona pasportini ko'rish va chop etish"
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                                Pasport
+                              </Link>
                               <button 
                                 onClick={() => { setRoomData({...r, floor: r.floor?.toString() || "", responsiblePerson: r.responsiblePerson || "", department: r.department || ""}); setIsRoomModalOpen(true); }} 
-                                className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
+                                className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors align-middle"
                                 title="Tahrirlash"
                               >
                                 <Edit className="w-4 h-4" />
                               </button>
                               <button 
                                 onClick={() => handleDeleteRoom(r.id)} 
-                                className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
+                                className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors align-middle"
                                 title="O'chirish"
                               >
                                 <Trash2 className="w-4 h-4" />

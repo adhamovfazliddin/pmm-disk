@@ -1,7 +1,9 @@
 "use server";
 
+import { unstable_cache } from "next/cache";
 import { prisma as db } from "@/lib/db";
 import { getSession } from "@/lib/session";
+import { TAGS } from "@/lib/cache";
 
 export async function recordMaterialActivity(materialId: string, actionType: 'VIEW' | 'DOWNLOAD') {
   try {
@@ -66,94 +68,119 @@ export async function getDriveStats(driveFileIds: string[]) {
   }
 }
 
-export async function getAdminAnalytics() {
-  const session = await getSession();
-  if (!session || session.role !== "SUPERADMIN") return null;
-
-  try {
+const fetchCachedAdminAnalytics = unstable_cache(
+  async () => {
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
     sevenDaysAgo.setHours(0, 0, 0, 0);
 
-    // ✅ 6 ta so'rov bir vaqtda parallel bajariladi
+    // Parallel so'rovlar: TOP-5 material va 7 kunlik timeline bazaning o'zida agregatsiya qilinadi
     const [
-      totalViews,
-      totalDownloads,
-      activityGrouped,
+      actionTotals,
+      topMaterialCounts,
       topTeachersRaw,
-      recentActivities,
+      timelineRaw,
       subjectDistributionRaw,
       formatDistributionRaw,
     ] = await Promise.all([
-      db.materialActivity.count({ where: { actionType: 'VIEW' } }),
-      db.materialActivity.count({ where: { actionType: 'DOWNLOAD' } }),
       db.materialActivity.groupBy({
-        by: ['materialId', 'actionType'],
-        _count: { id: true },
+        by: ["actionType"],
+        _count: { _all: true },
       }),
-      db.user.findMany({
-        where: { role: 'TEACHER' },
-        select: { id: true, name: true, email: true, _count: { select: { activities: true } } },
-        orderBy: { activities: { _count: 'desc' } },
+      db.materialActivity.groupBy({
+        by: ["materialId"],
+        _count: { id: true },
+        orderBy: { _count: { id: "desc" } },
         take: 5,
       }),
-      db.materialActivity.findMany({
-        where: { createdAt: { gte: sevenDaysAgo } },
-        select: { createdAt: true, actionType: true },
+      db.user.findMany({
+        where: { role: "TEACHER" },
+        select: { id: true, name: true, email: true, _count: { select: { activities: true } } },
+        orderBy: { activities: { _count: "desc" } },
+        take: 5,
       }),
+      db.$queryRaw<Array<{ day: string; actionType: string; cnt: bigint }>>`
+        SELECT to_char("createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+               "actionType"::text AS "actionType",
+               COUNT(*)::bigint AS cnt
+        FROM "MaterialActivity"
+        WHERE "createdAt" >= ${sevenDaysAgo}
+        GROUP BY 1, 2
+      `,
       db.material.groupBy({
-        by: ['subject'],
+        by: ["subject"],
         _count: { id: true },
-        orderBy: { _count: { id: 'desc' } },
+        orderBy: { _count: { id: "desc" } },
         take: 8,
       }),
       db.material.groupBy({
-        by: ['format'],
+        by: ["format"],
         _count: { id: true },
-        orderBy: { _count: { id: 'desc' } },
+        orderBy: { _count: { id: "desc" } },
       }),
     ]);
 
-    // Top materiallar hisoblash (include o'rniga groupBy natijasidan)
-    const materialStatsMap = new Map<string, { views: number; downloads: number }>();
-    activityGrouped.forEach(row => {
-      if (!materialStatsMap.has(row.materialId)) {
-        materialStatsMap.set(row.materialId, { views: 0, downloads: 0 });
-      }
-      const entry = materialStatsMap.get(row.materialId)!;
-      if (row.actionType === 'VIEW') entry.views += row._count.id;
-      if (row.actionType === 'DOWNLOAD') entry.downloads += row._count.id;
+    let totalViews = 0;
+    let totalDownloads = 0;
+    actionTotals.forEach((row) => {
+      if (row.actionType === "VIEW") totalViews = row._count._all;
+      if (row.actionType === "DOWNLOAD") totalDownloads = row._count._all;
     });
 
-    const topMaterialIds = [...materialStatsMap.entries()]
-      .map(([id, stats]) => ({ id, ...stats, totalInteractions: stats.views + stats.downloads }))
-      .sort((a, b) => b.totalInteractions - a.totalInteractions)
-      .slice(0, 5);
+    const topIds = topMaterialCounts.map((m) => m.materialId);
 
-    const topMaterialDetails = await db.material.findMany({
-      where: { id: { in: topMaterialIds.map(m => m.id) } },
-      select: { id: true, title: true, subject: true },
+    const [topMaterialBreakdown, topMaterialDetails] =
+      topIds.length > 0
+        ? await Promise.all([
+            db.materialActivity.groupBy({
+              by: ["materialId", "actionType"],
+              where: { materialId: { in: topIds } },
+              _count: { id: true },
+            }),
+            db.material.findMany({
+              where: { id: { in: topIds } },
+              select: { id: true, title: true, subject: true },
+            }),
+          ])
+        : [[], []];
+
+    const breakdownMap = new Map<string, { views: number; downloads: number }>();
+    topMaterialBreakdown.forEach((row) => {
+      const entry = breakdownMap.get(row.materialId) ?? { views: 0, downloads: 0 };
+      if (row.actionType === "VIEW") entry.views += row._count.id;
+      if (row.actionType === "DOWNLOAD") entry.downloads += row._count.id;
+      breakdownMap.set(row.materialId, entry);
     });
 
-    const topMaterials = topMaterialIds.map(m => {
-      const detail = topMaterialDetails.find(d => d.id === m.id);
-      return { title: detail?.title ?? '', subject: detail?.subject ?? '', ...m };
+    const detailsMap = new Map(topMaterialDetails.map((d) => [d.id, d]));
+
+    const topMaterials = topMaterialCounts.map((m) => {
+      const stats = breakdownMap.get(m.materialId) ?? { views: 0, downloads: 0 };
+      const detail = detailsMap.get(m.materialId);
+      return {
+        id: m.materialId,
+        title: detail?.title ?? "",
+        subject: detail?.subject ?? "",
+        views: stats.views,
+        downloads: stats.downloads,
+        totalInteractions: stats.views + stats.downloads,
+      };
     });
 
-    // Timeline hisoblash
+    // 7 kunlik timeline xaritasi
     const timelineMap = new Map<string, { name: string; views: number; downloads: number }>();
     for (let i = 0; i < 7; i++) {
       const d = new Date();
       d.setDate(d.getDate() - i);
-      const dateStr = d.toISOString().split('T')[0];
+      const dateStr = d.toISOString().split("T")[0];
       timelineMap.set(dateStr, { name: dateStr, views: 0, downloads: 0 });
     }
-    recentActivities.forEach(activity => {
-      const dateStr = activity.createdAt.toISOString().split('T')[0];
-      if (timelineMap.has(dateStr)) {
-        const item = timelineMap.get(dateStr)!;
-        if (activity.actionType === 'VIEW') item.views += 1;
-        if (activity.actionType === 'DOWNLOAD') item.downloads += 1;
+    timelineRaw.forEach((row) => {
+      const item = timelineMap.get(row.day);
+      if (item) {
+        const count = Number(row.cnt);
+        if (row.actionType === "VIEW") item.views += count;
+        if (row.actionType === "DOWNLOAD") item.downloads += count;
       }
     });
 
@@ -161,16 +188,27 @@ export async function getAdminAnalytics() {
       totalViews,
       totalDownloads,
       topMaterials,
-      topTeachers: topTeachersRaw.map(t => ({
+      topTeachers: topTeachersRaw.map((t) => ({
         id: t.id,
         name: t.name,
         email: t.email,
         activityCount: t._count.activities,
       })),
       timeline: Array.from(timelineMap.values()).reverse(),
-      subjectDistribution: subjectDistributionRaw.map(item => ({ name: item.subject, count: item._count.id })),
-      formatDistribution: formatDistributionRaw.map(item => ({ name: item.format, count: item._count.id })),
+      subjectDistribution: subjectDistributionRaw.map((item) => ({ name: item.subject, count: item._count.id })),
+      formatDistribution: formatDistributionRaw.map((item) => ({ name: item.format, count: item._count.id })),
     };
+  },
+  ["admin-analytics-v1"],
+  { tags: [TAGS.analytics], revalidate: 300 }
+);
+
+export async function getAdminAnalytics() {
+  const session = await getSession();
+  if (!session || session.role !== "SUPERADMIN") return null;
+
+  try {
+    return await fetchCachedAdminAnalytics();
   } catch (error) {
     console.error("Failed to fetch admin analytics:", error);
     return null;

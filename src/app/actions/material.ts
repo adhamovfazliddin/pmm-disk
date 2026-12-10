@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
+import { invalidateTags, TAGS } from "@/lib/cache";
 import { extractDriveId } from "@/lib/drive";
 import { getSession } from "@/lib/session";
 
@@ -57,6 +58,7 @@ export async function createMaterial(data: unknown) {
           : { create: [{ teacherId: session.userId as string }] },
       }
     });
+    invalidateTags(TAGS.materials, TAGS.analytics);
     revalidatePath("/admin/materials");
     revalidatePath("/admin/materials/pending");
     revalidatePath("/dashboard");
@@ -82,6 +84,7 @@ export async function approveMaterial(id: string) {
         rejectionReason: null,
       }
     });
+    invalidateTags(TAGS.materials, TAGS.analytics);
     revalidatePath("/admin/materials");
     revalidatePath("/admin/materials/pending");
     revalidatePath("/dashboard");
@@ -111,6 +114,7 @@ export async function rejectMaterial(id: string, reason: string) {
         reviewedAt: new Date(),
       }
     });
+    invalidateTags(TAGS.materials, TAGS.analytics);
     revalidatePath("/admin/materials");
     revalidatePath("/admin/materials/pending");
     revalidatePath("/dashboard/my-materials");
@@ -136,6 +140,7 @@ export async function deleteMaterial(id: string) {
 
     await prisma.material.delete({ where: { id } });
     
+    invalidateTags(TAGS.materials, TAGS.analytics);
     revalidatePath("/admin/materials");
     revalidatePath("/admin/materials/pending");
     revalidatePath("/dashboard");
@@ -192,6 +197,7 @@ export async function updateMaterial(data: unknown) {
         }
       }
     });
+    invalidateTags(TAGS.materials, TAGS.analytics);
     revalidatePath("/admin/materials");
     revalidatePath("/dashboard");
     return { success: true };

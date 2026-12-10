@@ -4,6 +4,7 @@ import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { ReactNode } from "react";
 import { prisma } from "@/lib/db";
+import { getCachedPendingMaterialsCount } from "@/lib/cache";
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const session = await getSession();
@@ -11,16 +12,22 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     redirect("/login");
   }
   
-  let user = null;
+  let user: { email: string; name: string; department: { name: string } | null } | null = null;
   let pendingCount = 0;
   try {
-    user = await prisma.user.findUnique({ 
-      where: { id: session.userId as string },
-      include: { department: { select: { name: true } } }
-    });
-    pendingCount = await prisma.material.count({
-      where: { status: "PENDING" }
-    });
+    const [dbUser, count] = await Promise.all([
+      prisma.user.findUnique({ 
+        where: { id: session.userId as string },
+        select: {
+          email: true,
+          name: true,
+          department: { select: { name: true } }
+        }
+      }),
+      getCachedPendingMaterialsCount(),
+    ]);
+    user = dbUser;
+    pendingCount = count;
   } catch (err) {
     console.error("Database connection error in layout:", err);
   }

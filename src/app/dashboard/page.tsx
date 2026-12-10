@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import DashboardClient from "./DashboardClient";
+import { getCachedGlobalApprovedMaterials, getCachedGlobalResources } from "@/lib/cache";
 
 export default async function DashboardPage() {
   const session = (await getSession()) as { userId: string; role: string; name: string; email: string } | null;
@@ -11,10 +12,23 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: { name: true, description: true, driveFolderId: true, departmentId: true, role: true, department: { select: { driveFolderId: true, name: true } } }
-  });
+  // 1-bosqich: foydalanuvchi + umumiy (keshlangan) materiallar va resurslar parallel olinadi
+  const [user, globalMaterials, cachedGlobalResources] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.userId },
+      select: {
+        name: true,
+        description: true,
+        driveFolderId: true,
+        departmentId: true,
+        role: true,
+        department: { select: { driveFolderId: true, name: true } },
+        teachers: { select: { id: true } },
+      },
+    }),
+    getCachedGlobalApprovedMaterials().catch(() => []),
+    getCachedGlobalResources().catch(() => []),
+  ]);
 
   if (!user) {
     redirect("/login");
@@ -25,16 +39,27 @@ export default async function DashboardPage() {
     ? String(session.userId)
     : (user.departmentId ? String(user.departmentId) : null);
 
-  // ✅ Parallel so'rovlar — 3x tezroq
-  const [materials, dbResources, dbBookmarks, personalResources] = await Promise.all([
+  const uploaderIds = user.role === 'DEPARTMENT'
+    ? [session.userId, ...user.teachers.map((t) => t.id)]
+    : [session.userId];
+
+  // 2-bosqich: faqat foydalanuvchiga xos ma'lumotlar va statistika bitta parallel to'plamda
+  const [
+    restrictedMaterials,
+    restrictedResources,
+    dbBookmarks,
+    personalResources,
+    personalMaterialsCount,
+    activityStats,
+  ] = await Promise.all([
     prisma.material.findMany({
       where: {
         status: "APPROVED",
+        visibility: "RESTRICTED",
         OR: [
-          { visibility: "GLOBAL" },
           { assignments: { some: { teacherId: session.userId } } },
-          ...(user.departmentId ? [{ assignments: { some: { teacherId: user.departmentId } } }] : [])
-        ]
+          ...(user.departmentId ? [{ assignments: { some: { teacherId: user.departmentId } } }] : []),
+        ],
       },
       orderBy: { createdAt: "asc" },
       select: {
@@ -47,21 +72,16 @@ export default async function DashboardPage() {
         visibility: true,
         createdAt: true,
         createdBy: { select: { name: true } },
-        assignments: { select: { teacherId: true } }
-      }
+        assignments: { select: { teacherId: true } },
+      },
     }),
     prisma.resource.findMany({
       where: {
+        visibility: "RESTRICTED",
         OR: [
-          { visibility: "GLOBAL" },
-          {
-            visibility: "RESTRICTED",
-            OR: [
-              { teachers: { some: { id: currentTeacherId } } },
-              ...(currentDepartmentId ? [{ departments: { some: { id: currentDepartmentId } } }] : [])
-            ]
-          }
-        ]
+          { teachers: { some: { id: currentTeacherId } } },
+          ...(currentDepartmentId ? [{ departments: { some: { id: currentDepartmentId } } }] : []),
+        ],
       },
       select: {
         id: true,
@@ -73,70 +93,69 @@ export default async function DashboardPage() {
         visibility: true,
         createdAt: true,
         departments: { select: { id: true } },
-        teachers: { select: { id: true } }
+        teachers: { select: { id: true } },
       },
-      orderBy: { createdAt: "asc" }
+      orderBy: { createdAt: "asc" },
     }).catch(() => []),
     prisma.bookmark.findMany({
       where: { userId: currentTeacherId },
-      select: { itemId: true }
+      select: { itemId: true },
     }).catch(() => []),
     prisma.personalResource.findMany({
       where: { ownerId: session.userId },
-      orderBy: { createdAt: "asc" }
-    }).catch(() => [])
+      orderBy: { createdAt: "asc" },
+    }).catch(() => []),
+    prisma.material.count({
+      where: {
+        uploadedById: { in: uploaderIds },
+        status: "APPROVED",
+      },
+    }).catch(() => 0),
+    prisma.materialActivity.groupBy({
+      by: ["actionType"],
+      where: {
+        material: {
+          uploadedById: { in: uploaderIds },
+          status: "APPROVED",
+        },
+      },
+      _count: { _all: true },
+    }).catch(() => []),
   ]);
 
-  const globalResources = dbResources.map((res: any) => ({
-    ...res,
-    departmentIds: res.departments.map((d: { id: string }) => d.id),
-    teacherIds: res.teachers.map((t: { id: string }) => t.id)
-  }));
+  // Global + restricted materiallarni birlashtirish va createdAt asc bo'yicha tartiblash
+  const materialMap = new Map<string, (typeof globalMaterials)[number]>();
+  for (const m of globalMaterials) materialMap.set(m.id, m);
+  for (const m of restrictedMaterials) materialMap.set(m.id, m);
+  const materials = Array.from(materialMap.values()).sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+  );
 
-  const initialBookmarks = dbBookmarks.map(b => b.itemId);
+  // Global + restricted resurslarni birlashtirish
+  const resourceMap = new Map<string, (typeof cachedGlobalResources)[number]>();
+  for (const r of cachedGlobalResources) resourceMap.set(r.id, r);
+  for (const r of restrictedResources) resourceMap.set(r.id, r);
+  const globalResources = Array.from(resourceMap.values())
+    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+    .map((res: any) => ({
+      ...res,
+      departmentIds: res.departments.map((d: { id: string }) => d.id),
+      teacherIds: res.teachers.map((t: { id: string }) => t.id),
+    }));
 
-  // Shaxsiy statistika hisoblash (O'ziga tegishli yoki yaratgan materiallar uchun)
-  let uploaderIds = [session.userId];
-  if (user.role === 'DEPARTMENT') {
-    const deptTeachers = await prisma.user.findMany({
-      where: { departmentId: session.userId },
-      select: { id: true }
-    });
-    uploaderIds = [...uploaderIds, ...deptTeachers.map(t => t.id)];
-  }
-
-  const myMaterials = await prisma.material.findMany({
-    where: {
-      uploadedById: { in: uploaderIds },
-      status: "APPROVED"
-    },
-    select: { id: true }
-  });
-  
-  const personalMaterialsIds = myMaterials.map(m => m.id);
+  const initialBookmarks = dbBookmarks.map((b) => b.itemId);
 
   let totalViews = 0;
   let totalDownloads = 0;
-
-  if (personalMaterialsIds.length > 0) {
-    const activityStats = await prisma.materialActivity.groupBy({
-      by: ['actionType'],
-      where: {
-        materialId: { in: personalMaterialsIds }
-      },
-      _count: { _all: true }
-    });
-
-    activityStats.forEach(stat => {
-      if (stat.actionType === 'VIEW') totalViews = stat._count._all;
-      if (stat.actionType === 'DOWNLOAD') totalDownloads = stat._count._all;
-    });
-  }
+  activityStats.forEach((stat) => {
+    if (stat.actionType === "VIEW") totalViews = stat._count._all;
+    if (stat.actionType === "DOWNLOAD") totalDownloads = stat._count._all;
+  });
 
   const personalStats = {
-    materials: personalMaterialsIds.length,
+    materials: personalMaterialsCount,
     views: totalViews,
-    downloads: totalDownloads
+    downloads: totalDownloads,
   };
 
   return (

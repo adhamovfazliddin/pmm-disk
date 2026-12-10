@@ -2,8 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
+import { getSession } from "@/lib/session";
+import { invalidateTags, TAGS } from "@/lib/cache";
 
 export async function addGlobalResourceAction(data: any) {
+  const session = await getSession();
+  if (!session || session.role !== "SUPERADMIN") {
+    return { success: false, error: "Unauthorized" };
+  }
+
   const { departmentIds, teacherIds, ...rest } = data;
   const newResource = await prisma.resource.create({
     data: {
@@ -20,6 +27,7 @@ export async function addGlobalResourceAction(data: any) {
     teacherIds: newResource.teachers.map(t => t.id)
   };
 
+  invalidateTags(TAGS.resources);
   revalidatePath("/admin");
   revalidatePath("/admin/resources");
   revalidatePath("/dashboard");
@@ -27,6 +35,11 @@ export async function addGlobalResourceAction(data: any) {
 }
 
 export async function updateGlobalResourceAction(id: string, data: any) {
+  const session = await getSession();
+  if (!session || session.role !== "SUPERADMIN") {
+    return { success: false, error: "Unauthorized" };
+  }
+
   const { departmentIds, teacherIds, ...rest } = data;
   
   // Create update payload
@@ -52,6 +65,7 @@ export async function updateGlobalResourceAction(id: string, data: any) {
     teacherIds: updatedResource.teachers.map(t => t.id)
   };
 
+  invalidateTags(TAGS.resources);
   revalidatePath("/admin");
   revalidatePath("/admin/resources");
   revalidatePath("/dashboard");
@@ -59,10 +73,16 @@ export async function updateGlobalResourceAction(id: string, data: any) {
 }
 
 export async function deleteGlobalResourceAction(id: string) {
+  const session = await getSession();
+  if (!session || session.role !== "SUPERADMIN") {
+    return { success: false, error: "Unauthorized" };
+  }
+
   await prisma.resource.delete({
     where: { id }
   });
   
+  invalidateTags(TAGS.resources);
   revalidatePath("/admin");
   revalidatePath("/admin/resources");
   revalidatePath("/dashboard");

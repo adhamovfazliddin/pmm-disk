@@ -4,6 +4,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
+import { invalidateTags, TAGS } from "@/lib/cache";
 import { Role } from "@prisma/client";
 import { getSession } from "@/lib/session";
 
@@ -47,7 +48,8 @@ export async function createTeacher(formData: FormData) {
         phone: parsed.data.phone || null,
       }
     });
-    revalidatePath("/admin/teachers");
+    invalidateTags(TAGS.users);
+  revalidatePath("/admin/teachers");
     return { success: true };
   } catch (error) {
     console.error("Prisma create teacher error:", error);
@@ -85,7 +87,8 @@ export async function updateTeacher(id: string, formData: FormData) {
       where: { id },
       data: updateData,
     });
-    revalidatePath("/admin/teachers");
+    invalidateTags(TAGS.users);
+  revalidatePath("/admin/teachers");
     return { success: true };
   } catch (error) {
     console.error("Prisma update teacher error:", error);
@@ -101,6 +104,7 @@ export async function toggleTeacherStatus(id: string, isActive: boolean) {
     where: { id },
     data: { isActive },
   });
+  invalidateTags(TAGS.users);
   revalidatePath("/admin/teachers");
 }
 
@@ -121,7 +125,8 @@ export async function deleteTeacher(id: string) {
       prisma.user.delete({ where: { id } })
     ]);
     
-    revalidatePath("/admin/teachers");
+    invalidateTags(TAGS.users);
+  revalidatePath("/admin/teachers");
     revalidatePath("/admin");
     return { success: true };
   } catch (error) {
@@ -139,6 +144,7 @@ export async function bulkToggleTeacherStatus(ids: string[], isActive: boolean) 
     where: { id: { in: ids }, role: "TEACHER" },
     data: { isActive },
   });
+  invalidateTags(TAGS.users);
   revalidatePath("/admin/teachers");
   return { success: true };
 }
@@ -154,7 +160,8 @@ export async function bulkDeleteTeachers(ids: string[]) {
       prisma.materialAssignment.deleteMany({ where: { teacherId: { in: ids } } }),
       prisma.user.deleteMany({ where: { id: { in: ids }, role: "TEACHER" } }),
     ]);
-    revalidatePath("/admin/teachers");
+    invalidateTags(TAGS.users);
+  revalidatePath("/admin/teachers");
     revalidatePath("/admin");
     return { success: true };
   } catch (error) {

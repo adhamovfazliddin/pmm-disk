@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { revalidatePath } from "next/cache";
+import { invalidateTags, TAGS } from "@/lib/cache";
 import { z } from "zod";
 
 // --- Middleware/Auth check ---
@@ -46,6 +47,7 @@ export async function createCategory(name: string, defaultName?: string, default
         specTemplate: specTemplate?.trim() || null 
       }
     });
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true, data: category };
   } catch (error: any) {
@@ -100,6 +102,7 @@ export async function updateCategory(
       });
     }
 
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true, data: category };
   } catch (error: any) {
@@ -119,6 +122,7 @@ export async function deleteCategory(id: string) {
     if (category._count.devices > 0) return { error: "Bu kategoriyada qurilmalar mavjud. Avval ularni o'chiring yoki o'zgartiring." };
 
     await prisma.deviceCategory.delete({ where: { id } });
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true };
   } catch (error: any) {
@@ -142,7 +146,8 @@ export async function seedDefaultCategories() {
       create: { name }
     });
   }
-  revalidatePath("/admin/inventory");
+  invalidateTags(TAGS.inventory);
+    revalidatePath("/admin/inventory");
   return { success: true };
 }
 
@@ -184,6 +189,7 @@ export async function createBuilding(data: unknown) {
     const building = await prisma.building.create({
       data: parsed.data
     });
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true, data: building };
   } catch (error: any) {
@@ -201,6 +207,7 @@ export async function updateBuilding(id: string, data: unknown) {
       where: { id },
       data: parsed.data
     });
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true, data: building };
   } catch (error: any) {
@@ -212,6 +219,7 @@ export async function deleteBuilding(id: string) {
   await checkAdmin();
   try {
     await prisma.building.delete({ where: { id } });
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true };
   } catch (error: any) {
@@ -261,6 +269,7 @@ export async function createRoom(data: unknown) {
         buildingId: parsed.data.buildingId,
       }
     });
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true, data: room };
   } catch (error: any) {
@@ -285,6 +294,7 @@ export async function updateRoom(id: string, data: unknown) {
         buildingId: parsed.data.buildingId,
       }
     });
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true, data: room };
   } catch (error: any) {
@@ -296,6 +306,7 @@ export async function deleteRoom(id: string) {
   await checkAdmin();
   try {
     await prisma.room.delete({ where: { id } });
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true };
   } catch (error: any) {
@@ -353,6 +364,7 @@ export async function createDevice(data: unknown) {
         roomId: parsed.data.roomId || null,
       }
     });
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true, data: device };
   } catch (error: any) {
@@ -380,6 +392,7 @@ export async function updateDevice(id: string, data: unknown) {
         roomId: parsed.data.roomId || null,
       }
     });
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true, data: device };
   } catch (error: any) {
@@ -391,6 +404,7 @@ export async function deleteDevice(id: string) {
   await checkAdmin();
   try {
     await prisma.device.delete({ where: { id } });
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true };
   } catch (error: any) {
@@ -409,6 +423,7 @@ export async function bulkMoveDevices(deviceIds: string[], targetRoomId: string 
         roomId: targetRoomId
       }
     });
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true };
   } catch (error: any) {
@@ -424,6 +439,7 @@ export async function bulkDeleteDevices(deviceIds: string[]) {
         id: { in: deviceIds }
       }
     });
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true, count: deleted.count };
   } catch (error: any) {
@@ -445,6 +461,7 @@ export async function bulkImportDevices(devicesData: any[]) {
         roomId: d.roomId || null,
       }))
     });
+    invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");
     return { success: true, count: created.count };
   } catch (error: any) {

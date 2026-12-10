@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { revalidatePath } from "next/cache";
+import { invalidateTags, TAGS } from "@/lib/cache";
 import { getSession } from "@/lib/session";
 import { extractDriveFolderId } from "@/lib/drive";
 import bcrypt from "bcryptjs";
@@ -46,6 +47,7 @@ export async function createDepartment(data: unknown) {
         role: "DEPARTMENT",
       }
     });
+    invalidateTags(TAGS.users, TAGS.inventory);
     revalidatePath("/admin/departments");
     return { success: true };
   } catch (error) {
@@ -83,11 +85,26 @@ export async function updateDepartment(data: unknown) {
   }
 
   try {
+    const oldDept = await prisma.user.findUnique({
+      where: { id },
+      select: { name: true },
+    });
+
     await prisma.user.update({
       where: { id },
       data: updateData,
     });
+
+    if (oldDept && oldDept.name !== name) {
+      await prisma.room.updateMany({
+        where: { department: oldDept.name },
+        data: { department: name },
+      });
+    }
+
+    invalidateTags(TAGS.users, TAGS.inventory);
     revalidatePath("/admin/departments");
+    revalidatePath("/admin/inventory");
     return { success: true };
   } catch (error) {
     return { error: "Failed to update department." };
@@ -102,6 +119,7 @@ export async function toggleDepartmentStatus(id: string, isActive: boolean) {
     where: { id },
     data: { isActive }
   });
+  invalidateTags(TAGS.users, TAGS.inventory);
   revalidatePath("/admin/departments");
   return { success: true };
 }
@@ -113,6 +131,7 @@ export async function deleteDepartment(id: string) {
   await prisma.user.delete({
     where: { id }
   });
+  invalidateTags(TAGS.users, TAGS.inventory);
   revalidatePath("/admin/departments");
   return { success: true };
 }
@@ -126,6 +145,7 @@ export async function bulkToggleDepartmentStatus(ids: string[], isActive: boolea
     where: { id: { in: ids }, role: "DEPARTMENT" },
     data: { isActive },
   });
+  invalidateTags(TAGS.users, TAGS.inventory);
   revalidatePath("/admin/departments");
   return { success: true };
 }
@@ -139,6 +159,7 @@ export async function bulkDeleteDepartments(ids: string[]) {
     await prisma.user.deleteMany({
       where: { id: { in: ids }, role: "DEPARTMENT" },
     });
+    invalidateTags(TAGS.users, TAGS.inventory);
     revalidatePath("/admin/departments");
     return { success: true };
   } catch (error) {
