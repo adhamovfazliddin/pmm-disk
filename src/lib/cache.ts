@@ -50,6 +50,7 @@ export const getCachedInventoryData = unstable_cache(
           defaultName: true,
           defaultModel: true,
           specTemplate: true,
+          createdAt: true,
           _count: { select: { devices: true } },
         },
       }),
@@ -101,7 +102,7 @@ export const getCachedInventoryData = unstable_cache(
 
     return { categories, buildings, rooms, devices, departments };
   },
-  ["inventory-page-data"],
+  ["inventory-page-data-v2"],
   { tags: [TAGS.inventory, TAGS.users], revalidate: 300 }
 );
 

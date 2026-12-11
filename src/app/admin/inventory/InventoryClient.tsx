@@ -43,6 +43,18 @@ const emptyBulkRow = (): BulkDeviceRow => ({
   categoryId: "", name: "", model: "", quantity: 1, specifications: ""
 });
 
+const normalizeCategoryText = (text: string) =>
+  (text || "")
+    .toLowerCase()
+    .replace(/elekrton/g, "elektron")
+    .trim();
+
+const extractCategoryGroupLabel = (name: string) => {
+  const firstWord = normalizeCategoryText(name).split(/\s+/)[0] || "";
+  if (!firstWord) return "";
+  return firstWord.charAt(0).toUpperCase() + firstWord.slice(1);
+};
+
 export default function InventoryClient({ 
   initialCategories, 
   initialBuildings, 
@@ -153,9 +165,136 @@ export default function InventoryClient({
   // Accordion state (Qurilmalar guruhlari uchun)
   const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
   
-  // Kategoriya tahrirlash state
+  // Kategoriya tahrirlash va filtr state'lari
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [categorySyncDevices, setCategorySyncDevices] = useState(false);
+  const [categorySearchQuery, setCategorySearchQuery] = useState("");
+  const [categoryGroupFilter, setCategoryGroupFilter] = useState("ALL");
+  const [categoryStatusFilter, setCategoryStatusFilter] = useState<
+    "ALL" | "WITH_SPEC" | "WITHOUT_SPEC" | "WITH_DEVICES" | "EMPTY_DEVICES"
+  >("ALL");
+  const [categorySortBy, setCategorySortBy] = useState<
+    "NAME_ASC" | "DEVICES_DESC" | "NEWEST" | "OLDEST"
+  >("NAME_ASC");
+  const [ignoreFormAutoFilter, setIgnoreFormAutoFilter] = useState(false);
+
+  // Tezkor tur tugmalari (2 va undan ortiq marta uchragan guruhlar avtomatik chiqadi)
+  const categoryTypeGroups = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of categories) {
+      const label = extractCategoryGroupLabel(c.name || "");
+      if (label.length >= 2) {
+        counts.set(label, (counts.get(label) || 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .filter(([, count]) => count >= 2)
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
+  }, [categories]);
+
+  // Aynan bir xil nomli kategoriya mavjudligini tekshirish
+  const exactCategoryDuplicate = useMemo(() => {
+    const trimmed = categoryName.trim().toLowerCase();
+    if (!trimmed) return null;
+    return (
+      categories.find(
+        (c: any) =>
+          (c.name || "").trim().toLowerCase() === trimmed &&
+          c.id !== editingCategoryId
+      ) || null
+    );
+  }, [categories, categoryName, editingCategoryId]);
+
+  const isAutoFilteringFromForm =
+    !editingCategoryId &&
+    categorySearchQuery.trim() === "" &&
+    !ignoreFormAutoFilter &&
+    categoryName.trim().length >= 2;
+
+  const hasManualCategoryFilters =
+    categorySearchQuery.trim() !== "" ||
+    categoryGroupFilter !== "ALL" ||
+    categoryStatusFilter !== "ALL";
+
+  const filteredCategories = useMemo(() => {
+    const manualQuery = normalizeCategoryText(categorySearchQuery);
+    const formNorm = normalizeCategoryText(categoryName);
+    const formWords = formNorm.split(/\s+/).filter(Boolean);
+    const formTokens = formWords.filter((w) => w.length >= 3);
+    const effectiveFormTokens =
+      formTokens.length > 0 ? formTokens : formWords.length > 0 && formWords[0].length >= 2 ? [formWords[0]] : [];
+
+    const filtered = categories.filter((c: any) => {
+      const normName = normalizeCategoryText(c.name || "");
+      const normDefaultName = normalizeCategoryText(c.defaultName || "");
+      const normDefaultModel = normalizeCategoryText(c.defaultModel || "");
+      const normSpec = normalizeCategoryText(c.specTemplate || "");
+
+      // 1. Qidiruv yoki chap formadan avtomatik filtr
+      if (manualQuery) {
+        const matchesSearch =
+          normName.includes(manualQuery) ||
+          normDefaultName.includes(manualQuery) ||
+          normDefaultModel.includes(manualQuery) ||
+          normSpec.includes(manualQuery);
+        if (!matchesSearch) return false;
+      } else if (isAutoFilteringFromForm && effectiveFormTokens.length > 0) {
+        const haystack = `${normName} ${normDefaultName} ${normDefaultModel}`;
+        const matchesForm =
+          haystack.includes(formNorm) ||
+          effectiveFormTokens.some((token) => haystack.includes(token));
+        if (!matchesForm) return false;
+      }
+
+      // 2. Tezkor tur tugmasi filtri
+      if (categoryGroupFilter !== "ALL") {
+        if (extractCategoryGroupLabel(c.name || "") !== categoryGroupFilter) {
+          return false;
+        }
+      }
+
+      // 3. Holat filtri
+      const hasSpec = Boolean((c.specTemplate || "").trim());
+      const devCount = c._count?.devices || 0;
+      if (categoryStatusFilter === "WITH_SPEC" && !hasSpec) return false;
+      if (categoryStatusFilter === "WITHOUT_SPEC" && hasSpec) return false;
+      if (categoryStatusFilter === "WITH_DEVICES" && devCount === 0) return false;
+      if (categoryStatusFilter === "EMPTY_DEVICES" && devCount > 0) return false;
+
+      return true;
+    });
+
+    // 4. Saralash (standart: Alifbo A-Z)
+    return [...filtered].sort((a: any, b: any) => {
+      if (categorySortBy === "DEVICES_DESC") {
+        const diff = (b._count?.devices || 0) - (a._count?.devices || 0);
+        if (diff !== 0) return diff;
+        return (a.name || "").localeCompare(b.name || "", undefined, { numeric: true, sensitivity: "base" });
+      }
+      if (categorySortBy === "NEWEST") {
+        const tA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        if (tB !== tA) return tB - tA;
+        return (a.name || "").localeCompare(b.name || "", undefined, { numeric: true, sensitivity: "base" });
+      }
+      if (categorySortBy === "OLDEST") {
+        const tA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        if (tA !== tB) return tA - tB;
+        return (a.name || "").localeCompare(b.name || "", undefined, { numeric: true, sensitivity: "base" });
+      }
+      return (a.name || "").localeCompare(b.name || "", undefined, { numeric: true, sensitivity: "base" });
+    });
+  }, [
+    categories,
+    categorySearchQuery,
+    categoryName,
+    isAutoFilteringFromForm,
+    categoryGroupFilter,
+    categoryStatusFilter,
+    categorySortBy,
+  ]);
 
   // Loading state
   const [loading, setLoading] = useState(false);
@@ -195,6 +334,7 @@ export default function InventoryClient({
       setCategorySpecTemplate("");
       setEditingCategoryId(null);
       setCategorySyncDevices(false);
+      setIgnoreFormAutoFilter(false);
       router.refresh();
     }
   };
@@ -206,6 +346,7 @@ export default function InventoryClient({
     setCategorySpecTemplate("");
     setEditingCategoryId(null);
     setCategorySyncDevices(false);
+    setIgnoreFormAutoFilter(false);
   };
 
   const handleDeleteCategory = async (id: string) => {
@@ -1242,10 +1383,23 @@ export default function InventoryClient({
                     required
                     type="text" 
                     value={categoryName}
-                    onChange={(e) => setCategoryName(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setCategoryName(val);
+                      if (val.trim() === "") setIgnoreFormAutoFilter(false);
+                    }}
                     placeholder="Masalan: Monoblok yoki Proyektor"
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                    className={`w-full px-3 py-2 rounded-xl border bg-white dark:bg-[#111827] text-sm focus:ring-2 outline-none transition-all ${
+                      exactCategoryDuplicate
+                        ? "border-amber-400 dark:border-amber-500 focus:ring-amber-500"
+                        : "border-gray-200 dark:border-gray-700 focus:ring-blue-500"
+                    }`}
                   />
+                  {exactCategoryDuplicate && (
+                    <p className="text-xs font-medium text-amber-600 dark:text-amber-400 mt-1.5">
+                      Bunday nomli kategoriya allaqachon mavjud: &ldquo;{exactCategoryDuplicate.name}&rdquo;
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Standart qurilma nomi (ixtiyoriy)</label>
@@ -1334,69 +1488,236 @@ export default function InventoryClient({
           </div>
         </div>
         
-        <div className="md:col-span-2">
-          <div className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <table className="w-full text-left">
-              <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-xs uppercase font-semibold">
-                <tr>
-                  <th className="px-6 py-3">Kategoriya nomi</th>
-                  <th className="px-6 py-3">Standart nomi / Modeli</th>
-                  <th className="px-6 py-3">Shablon</th>
-                  <th className="px-6 py-3 text-center">Qurilmalar</th>
-                  <th className="px-6 py-3 text-right">Amal</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {categories.map((c: any) => (
-                  <tr key={c.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/20">
-                    <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-100">{c.name}</td>
-                    <td className="px-6 py-4 text-xs text-slate-600 dark:text-slate-400">
-                      {c.defaultName || c.defaultModel ? (
-                        <div className="flex flex-col gap-0.5">
-                          {c.defaultName && <span className="font-semibold text-slate-800 dark:text-slate-200">{c.defaultName}</span>}
-                          {c.defaultModel && <span className="text-slate-500">{c.defaultModel}</span>}
-                        </div>
-                      ) : (
-                        <span className="text-slate-300 dark:text-slate-600 italic">—</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 max-w-[200px]">
-                      {c.specTemplate 
-                        ? <span className="text-xs text-slate-500 dark:text-slate-400 truncate block" title={c.specTemplate}>{c.specTemplate}</span>
-                        : <span className="text-xs text-slate-300 dark:text-slate-600 italic">—</span>
-                      }
-                    </td>
-                    <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-300">{c._count?.devices || 0}</td>
-                    <td className="px-6 py-4 text-right space-x-2">
-                      <button 
-                        onClick={() => {
-                          setCategoryName(c.name);
-                          setCategoryDefaultName(c.defaultName || "");
-                          setCategoryDefaultModel(c.defaultModel || "");
-                          setCategorySpecTemplate(c.specTemplate || "");
-                          setEditingCategoryId(c.id);
-                          setCategorySyncDevices(false);
-                        }}
-                        className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
-                        title="Tahrirlash"
-                      >
-                        <Edit className="w-4 h-4" />
-                      </button>
-                      <button 
-                        onClick={() => handleDeleteCategory(c.id)} 
-                        className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
-                        title="O'chirish"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-                {categories.length === 0 && (
-                  <tr><td colSpan={5} className="px-6 py-8 text-center text-slate-500">Hozircha kategoriyalar qo'shilmagan.</td></tr>
+        <div className="md:col-span-2 space-y-4">
+          {/* Filtr va Saralash Paneli */}
+          <div className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+            <div className="flex flex-col lg:flex-row gap-2.5">
+              {/* Qidiruv maydoni */}
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  value={categorySearchQuery}
+                  onChange={(e) => setCategorySearchQuery(e.target.value)}
+                  placeholder="Kategoriya nomi, modeli yoki shablon bo'yicha qidirish..."
+                  className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                />
+                {categorySearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setCategorySearchQuery("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    title="Tozalash"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 )}
-              </tbody>
-            </table>
+              </div>
+
+              {/* Holat filtri */}
+              <select
+                value={categoryStatusFilter}
+                onChange={(e) => setCategoryStatusFilter(e.target.value as any)}
+                className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
+              >
+                <option value="ALL">Barcha holatlar</option>
+                <option value="WITH_SPEC">Shabloni kiritilganlar</option>
+                <option value="WITHOUT_SPEC">Shabloni bo&apos;shlar</option>
+                <option value="WITH_DEVICES">Qurilmasi borlar</option>
+                <option value="EMPTY_DEVICES">Qurilmasi yo&apos;q (0 ta)</option>
+              </select>
+
+              {/* Saralash */}
+              <select
+                value={categorySortBy}
+                onChange={(e) => setCategorySortBy(e.target.value as any)}
+                className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
+              >
+                <option value="NAME_ASC">Alifbo (A–Z)</option>
+                <option value="DEVICES_DESC">Qurilmalar soni (ko&apos;pdan kamga)</option>
+                <option value="NEWEST">Yangi qo&apos;shilganlar</option>
+                <option value="OLDEST">Qo&apos;shilgan tartibi (eskidan yangiga)</option>
+              </select>
+            </div>
+
+            {/* Tezkor tur tugmalari */}
+            {categoryTypeGroups.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setCategoryGroupFilter("ALL")}
+                  className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
+                    categoryGroupFilter === "ALL"
+                      ? "bg-blue-600 text-white shadow-sm"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  Barchasi ({categories.length})
+                </button>
+                {categoryTypeGroups.map((group) => (
+                  <button
+                    key={group.label}
+                    type="button"
+                    onClick={() =>
+                      setCategoryGroupFilter(
+                        categoryGroupFilter === group.label ? "ALL" : group.label
+                      )
+                    }
+                    className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
+                      categoryGroupFilter === group.label
+                        ? "bg-blue-600 text-white shadow-sm"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                    }`}
+                  >
+                    {group.label} ({group.count})
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Faol filtr va natijalar soni */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+              <span className="text-slate-500 dark:text-slate-400">
+                Ko&apos;rsatilmoqda:{" "}
+                <strong className="text-slate-800 dark:text-slate-200">
+                  {filteredCategories.length}
+                </strong>{" "}
+                / {categories.length} ta kategoriya
+              </span>
+
+              <div className="flex items-center gap-2">
+                {isAutoFilteringFromForm && (
+                  <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-medium">
+                    Yangi nomga o&apos;xshash kategoriyalar
+                    <button
+                      type="button"
+                      onClick={() => setIgnoreFormAutoFilter(true)}
+                      className="underline hover:text-blue-900 dark:hover:text-blue-100 cursor-pointer"
+                    >
+                      Barchasini ko&apos;rsatish
+                    </button>
+                  </span>
+                )}
+
+                {hasManualCategoryFilters && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCategorySearchQuery("");
+                      setCategoryGroupFilter("ALL");
+                      setCategoryStatusFilter("ALL");
+                    }}
+                    className="text-red-600 dark:text-red-400 hover:underline font-medium cursor-pointer"
+                  >
+                    Filtrlarni tozalash
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-xs uppercase font-semibold">
+                  <tr>
+                    <th className="px-4 py-3 w-12 text-center">№</th>
+                    <th className="px-5 py-3">Kategoriya nomi</th>
+                    <th className="px-5 py-3">Standart nomi / Modeli</th>
+                    <th className="px-5 py-3">Shablon</th>
+                    <th className="px-5 py-3 text-center">Qurilmalar</th>
+                    <th className="px-5 py-3 text-right">Amal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {filteredCategories.map((c: any, idx: number) => {
+                    const isDuplicateHighlight = exactCategoryDuplicate?.id === c.id;
+                    return (
+                      <tr
+                        key={c.id}
+                        className={`transition-colors ${
+                          isDuplicateHighlight
+                            ? "bg-amber-50/70 dark:bg-amber-900/20"
+                            : "hover:bg-slate-50 dark:hover:bg-slate-800/20"
+                        }`}
+                      >
+                        <td className="px-4 py-4 text-center text-xs font-semibold text-slate-400">
+                          {idx + 1}
+                        </td>
+                        <td className="px-5 py-4 font-medium text-slate-900 dark:text-slate-100">
+                          {c.name}
+                        </td>
+                        <td className="px-5 py-4 text-xs text-slate-600 dark:text-slate-400">
+                          {c.defaultName || c.defaultModel ? (
+                            <div className="flex flex-col gap-0.5">
+                              {c.defaultName && (
+                                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                  {c.defaultName}
+                                </span>
+                              )}
+                              {c.defaultModel && (
+                                <span className="text-slate-500">{c.defaultModel}</span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-slate-300 dark:text-slate-600 italic">—</span>
+                          )}
+                        </td>
+                        <td className="px-5 py-4 max-w-[200px]">
+                          {c.specTemplate ? (
+                            <span
+                              className="text-xs text-slate-500 dark:text-slate-400 truncate block"
+                              title={c.specTemplate}
+                            >
+                              {c.specTemplate}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-300 dark:text-slate-600 italic">—</span>
+                          )}
+                        </td>
+                        <td className="px-5 py-4 text-center font-bold text-slate-700 dark:text-slate-300">
+                          {c._count?.devices || 0}
+                        </td>
+                        <td className="px-5 py-4 text-right space-x-2 whitespace-nowrap">
+                          <button
+                            onClick={() => {
+                              setCategoryName(c.name);
+                              setCategoryDefaultName(c.defaultName || "");
+                              setCategoryDefaultModel(c.defaultModel || "");
+                              setCategorySpecTemplate(c.specTemplate || "");
+                              setEditingCategoryId(c.id);
+                              setCategorySyncDevices(false);
+                            }}
+                            className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
+                            title="Tahrirlash"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteCategory(c.id)}
+                            className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
+                            title="O'chirish"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {filteredCategories.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="px-6 py-8 text-center text-slate-500">
+                        {categories.length === 0
+                          ? "Hozircha kategoriyalar qo'shilmagan."
+                          : isAutoFilteringFromForm
+                            ? "Bu nomga o'xshash kategoriya topilmadi — bemalol yangi kategoriya qo'shishingiz mumkin!"
+                            : "Filtr bo'yicha mos kategoriya topilmadi."}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
           </div>
         </div>
