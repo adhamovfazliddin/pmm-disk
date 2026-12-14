@@ -38,7 +38,7 @@ export default async function RoomPassportPage({
       },
     }),
     prisma.device.groupBy({
-      by: ["categoryId"],
+      by: ["categoryId", "condition"],
       where: { roomId: id },
       _count: { _all: true },
     }),
@@ -48,7 +48,7 @@ export default async function RoomPassportPage({
     notFound();
   }
 
-  const categoryIds = groupedDevices.map((g) => g.categoryId);
+  const categoryIds = Array.from(new Set(groupedDevices.map((g) => g.categoryId)));
   const categories =
     categoryIds.length > 0
       ? await prisma.deviceCategory.findMany({
@@ -59,15 +59,35 @@ export default async function RoomPassportPage({
 
   const categoryMap = new Map(categories.map((c) => [c.id, c.name]));
 
-  const summaryRows = groupedDevices
-    .map((g) => ({
+  const summaryMap = new Map<
+    string,
+    { categoryId: string; categoryName: string; working: number; broken: number; total: number }
+  >();
+
+  for (const g of groupedDevices) {
+    const existing = summaryMap.get(g.categoryId) || {
       categoryId: g.categoryId,
       categoryName: categoryMap.get(g.categoryId) || "Noma'lum kategoriya",
-      count: g._count._all,
-    }))
-    .sort((a, b) => b.count - a.count || a.categoryName.localeCompare(b.categoryName));
+      working: 0,
+      broken: 0,
+      total: 0,
+    };
+    if (g.condition === "BROKEN") {
+      existing.broken += g._count._all;
+    } else {
+      existing.working += g._count._all;
+    }
+    existing.total += g._count._all;
+    summaryMap.set(g.categoryId, existing);
+  }
 
-  const totalCount = summaryRows.reduce((sum, row) => sum + row.count, 0);
+  const summaryRows = Array.from(summaryMap.values()).sort(
+    (a, b) => b.total - a.total || a.categoryName.localeCompare(b.categoryName)
+  );
+
+  const totalWorking = summaryRows.reduce((sum, row) => sum + row.working, 0);
+  const totalBroken = summaryRows.reduce((sum, row) => sum + row.broken, 0);
+  const totalCount = summaryRows.reduce((sum, row) => sum + row.total, 0);
   const currentYear = new Date().getFullYear();
 
   return (
@@ -157,8 +177,14 @@ export default async function RoomPassportPage({
                 <th className="border border-slate-400 px-4 py-2.5 text-left font-bold">
                   Qurilma kategoriyasi
                 </th>
-                <th className="border border-slate-400 px-4 py-2.5 w-28 text-center font-bold">
-                  Soni
+                <th className="border border-slate-400 px-3 py-2.5 w-24 text-center font-bold">
+                  Yaroqli
+                </th>
+                <th className="border border-slate-400 px-3 py-2.5 w-24 text-center font-bold">
+                  Yaroqsiz
+                </th>
+                <th className="border border-slate-400 px-3 py-2.5 w-24 text-center font-bold">
+                  Jami
                 </th>
               </tr>
             </thead>
@@ -166,7 +192,7 @@ export default async function RoomPassportPage({
               {summaryRows.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={3}
+                    colSpan={5}
                     className="border border-slate-400 px-4 py-6 text-center text-slate-500 italic"
                   >
                     Ushbu xonada hozircha qurilmalar ro&apos;yxatga olinmagan.
@@ -181,8 +207,14 @@ export default async function RoomPassportPage({
                     <td className="border border-slate-400 px-4 py-2.5 font-medium text-slate-900">
                       {row.categoryName}
                     </td>
-                    <td className="border border-slate-400 px-4 py-2.5 text-center font-bold text-slate-900">
-                      {row.count}
+                    <td className="border border-slate-400 px-3 py-2.5 text-center font-semibold text-emerald-700">
+                      {row.working}
+                    </td>
+                    <td className="border border-slate-400 px-3 py-2.5 text-center font-semibold text-red-700">
+                      {row.broken}
+                    </td>
+                    <td className="border border-slate-400 px-3 py-2.5 text-center font-bold text-slate-900">
+                      {row.total}
                     </td>
                   </tr>
                 ))
@@ -191,7 +223,13 @@ export default async function RoomPassportPage({
                 <td colSpan={2} className="border border-slate-400 px-4 py-3 text-right uppercase">
                   JAMI:
                 </td>
-                <td className="border border-slate-400 px-4 py-3 text-center text-base">
+                <td className="border border-slate-400 px-3 py-3 text-center text-emerald-800">
+                  {totalWorking}
+                </td>
+                <td className="border border-slate-400 px-3 py-3 text-center text-red-700">
+                  {totalBroken}
+                </td>
+                <td className="border border-slate-400 px-3 py-3 text-center text-base">
                   {totalCount}
                 </td>
               </tr>

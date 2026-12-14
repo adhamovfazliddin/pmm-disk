@@ -318,16 +318,30 @@ export async function deleteRoom(id: string) {
 // QURILMALAR (Device)
 // ==========================================
 
+const deviceConditionSchema = z.enum(["WORKING", "BROKEN"]).default("WORKING");
+
 const deviceSchema = z.object({
   name: z.string().min(1, "Qurilma nomi kiritilishi shart"),
-  model: z.string().optional(),
-  serialNumber: z.string().optional(),
-  inventoryCode: z.string().optional(),
-  specifications: z.string().optional(),
-  description: z.string().optional(),
-  purchaseDate: z.string().optional().transform(val => val ? new Date(val) : null),
+  model: z.string().optional().nullable(),
+  serialNumber: z.string().optional().nullable(),
+  inventoryCode: z.string().optional().nullable(),
+  specifications: z.string().optional().nullable(),
+  description: z.string().optional().nullable(),
+  purchaseDate: z.string().optional().nullable().transform(val => val ? new Date(val) : null),
+  condition: deviceConditionSchema.optional(),
+  statusNote: z.string().max(300, "Izoh 300 belgidan oshmasligi kerak").optional().nullable(),
   categoryId: z.string().min(1, "Kategoriya tanlanishi shart"),
   roomId: z.string().optional().nullable(),
+});
+
+const bulkRoomDeviceRowSchema = z.object({
+  categoryId: z.string().min(1),
+  name: z.string().min(1),
+  model: z.string().optional().nullable(),
+  specifications: z.string().optional().nullable(),
+  quantity: z.coerce.number().int().min(1).max(100).default(1),
+  condition: deviceConditionSchema.optional(),
+  statusNote: z.string().max(300).optional().nullable(),
 });
 
 export async function getDevices() {
@@ -350,16 +364,21 @@ export async function createDevice(data: unknown) {
   const parsed = deviceSchema.safeParse(data);
   if (!parsed.success) return { error: "Noto'g'ri ma'lumotlar", fieldErrors: parsed.error.flatten().fieldErrors };
 
+  const condition = parsed.data.condition ?? "WORKING";
+  const statusNote = condition === "BROKEN" ? (parsed.data.statusNote?.trim() || null) : null;
+
   try {
     const device = await prisma.device.create({
       data: {
         name: parsed.data.name,
-        model: parsed.data.model,
-        serialNumber: parsed.data.serialNumber,
-        inventoryCode: parsed.data.inventoryCode,
-        specifications: parsed.data.specifications,
-        description: parsed.data.description,
+        model: parsed.data.model || null,
+        serialNumber: parsed.data.serialNumber || null,
+        inventoryCode: parsed.data.inventoryCode || null,
+        specifications: parsed.data.specifications || null,
+        description: parsed.data.description || null,
         purchaseDate: parsed.data.purchaseDate,
+        condition,
+        statusNote,
         categoryId: parsed.data.categoryId,
         roomId: parsed.data.roomId || null,
       }
@@ -377,17 +396,22 @@ export async function updateDevice(id: string, data: unknown) {
   const parsed = deviceSchema.safeParse(data);
   if (!parsed.success) return { error: "Noto'g'ri ma'lumotlar", fieldErrors: parsed.error.flatten().fieldErrors };
 
+  const condition = parsed.data.condition ?? "WORKING";
+  const statusNote = condition === "BROKEN" ? (parsed.data.statusNote?.trim() || null) : null;
+
   try {
     const device = await prisma.device.update({
       where: { id },
       data: {
         name: parsed.data.name,
-        model: parsed.data.model,
-        serialNumber: parsed.data.serialNumber,
-        inventoryCode: parsed.data.inventoryCode,
-        specifications: parsed.data.specifications,
-        description: parsed.data.description,
+        model: parsed.data.model || null,
+        serialNumber: parsed.data.serialNumber || null,
+        inventoryCode: parsed.data.inventoryCode || null,
+        specifications: parsed.data.specifications || null,
+        description: parsed.data.description || null,
         purchaseDate: parsed.data.purchaseDate,
+        condition,
+        statusNote,
         categoryId: parsed.data.categoryId,
         roomId: parsed.data.roomId || null,
       }
@@ -397,6 +421,95 @@ export async function updateDevice(id: string, data: unknown) {
     return { success: true, data: device };
   } catch (error: any) {
     return { error: error.message || "Xatolik yuz berdi" };
+  }
+}
+
+export async function bulkCreateRoomDevices(roomId: string, rows: unknown) {
+  await checkAdmin();
+  if (!roomId || typeof roomId !== "string") {
+    return { error: "Xona tanlanmagan" };
+  }
+
+  const parsedRows = z.array(bulkRoomDeviceRowSchema).min(1).safeParse(rows);
+  if (!parsedRows.success) {
+    return { error: "Qurilma satrlari noto'g'ri to'ldirilgan" };
+  }
+
+  try {
+    const createPayload: Array<{
+      name: string;
+      model: string | null;
+      specifications: string | null;
+      categoryId: string;
+      roomId: string;
+      condition: "WORKING" | "BROKEN";
+      statusNote: string | null;
+    }> = [];
+
+    for (const row of parsedRows.data) {
+      const condition = row.condition ?? "WORKING";
+      const statusNote = condition === "BROKEN" ? (row.statusNote?.trim() || null) : null;
+      for (let i = 0; i < row.quantity; i++) {
+        createPayload.push({
+          name: row.name.trim(),
+          model: row.model?.trim() || null,
+          specifications: row.specifications?.trim() || null,
+          categoryId: row.categoryId,
+          roomId,
+          condition,
+          statusNote,
+        });
+      }
+    }
+
+    const created = await prisma.device.createMany({
+      data: createPayload,
+    });
+
+    invalidateTags(TAGS.inventory);
+    revalidatePath("/admin/inventory");
+    return { success: true, count: created.count };
+  } catch (error: any) {
+    return { error: error.message || "Qurilmalarni qo'shishda xatolik yuz berdi" };
+  }
+}
+
+export async function bulkUpdateDeviceCondition(
+  deviceIds: string[],
+  condition: "WORKING" | "BROKEN",
+  statusNote?: string | null
+) {
+  await checkAdmin();
+  const parsed = z
+    .object({
+      deviceIds: z.array(z.string().min(1)).min(1),
+      condition: z.enum(["WORKING", "BROKEN"]),
+      statusNote: z.string().max(300).optional().nullable(),
+    })
+    .safeParse({ deviceIds, condition, statusNote });
+
+  if (!parsed.success) {
+    return { error: "Noto'g'ri ma'lumotlar kiritildi" };
+  }
+
+  try {
+    const updated = await prisma.device.updateMany({
+      where: {
+        id: { in: parsed.data.deviceIds },
+      },
+      data: {
+        condition: parsed.data.condition,
+        statusNote:
+          parsed.data.condition === "BROKEN"
+            ? parsed.data.statusNote?.trim() || null
+            : null,
+      },
+    });
+    invalidateTags(TAGS.inventory);
+    revalidatePath("/admin/inventory");
+    return { success: true, count: updated.count };
+  } catch (error: any) {
+    return { error: error.message || "Holatni o'zgartirishda xatolik yuz berdi" };
   }
 }
 
@@ -451,15 +564,20 @@ export async function bulkImportDevices(devicesData: any[]) {
   await checkAdmin();
   try {
     const created = await prisma.device.createMany({
-      data: devicesData.map(d => ({
-        name: d.name,
-        model: d.model || null,
-        serialNumber: d.serialNumber || null,
-        inventoryCode: d.inventoryCode || null,
-        specifications: d.specifications || null,
-        categoryId: d.categoryId,
-        roomId: d.roomId || null,
-      }))
+      data: devicesData.map(d => {
+        const condition = d.condition === "BROKEN" ? "BROKEN" : "WORKING";
+        return {
+          name: d.name,
+          model: d.model || null,
+          serialNumber: d.serialNumber || null,
+          inventoryCode: d.inventoryCode || null,
+          specifications: d.specifications || null,
+          condition,
+          statusNote: condition === "BROKEN" ? (d.statusNote?.trim() || null) : null,
+          categoryId: d.categoryId,
+          roomId: d.roomId || null,
+        };
+      })
     });
     invalidateTags(TAGS.inventory);
     revalidatePath("/admin/inventory");

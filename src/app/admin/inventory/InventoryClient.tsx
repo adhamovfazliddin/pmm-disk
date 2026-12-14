@@ -4,13 +4,14 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n";
-import { Plus, Edit, Trash2, Search, Download, Upload, Package, Building, DoorOpen, Laptop, Settings, X, Layers, ChevronDown, ChevronRight, FileText } from "lucide-react";
+import { Plus, Edit, Trash2, Search, Download, Upload, Package, Building, DoorOpen, Laptop, Settings, X, Layers, ChevronDown, ChevronRight, FileText, ExternalLink, CheckCircle2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { 
   createCategory, deleteCategory, updateCategory, seedDefaultCategories,
   createBuilding, updateBuilding, deleteBuilding,
   createRoom, updateRoom, deleteRoom,
-  createDevice, updateDevice, deleteDevice, bulkMoveDevices, bulkDeleteDevices, bulkImportDevices
+  createDevice, updateDevice, deleteDevice, bulkMoveDevices, bulkDeleteDevices, bulkImportDevices,
+  bulkCreateRoomDevices, bulkUpdateDeviceCondition
 } from "@/app/actions/inventory";
 import Modal from "@/components/ui/Modal";
 
@@ -37,10 +38,12 @@ type BulkDeviceRow = {
   model: string;
   quantity: number;
   specifications: string;
+  condition: "WORKING" | "BROKEN";
+  statusNote: string;
 };
 
 const emptyBulkRow = (): BulkDeviceRow => ({
-  categoryId: "", name: "", model: "", quantity: 1, specifications: ""
+  categoryId: "", name: "", model: "", quantity: 1, specifications: "", condition: "WORKING", statusNote: ""
 });
 
 const normalizeCategoryText = (text: string) =>
@@ -130,6 +133,8 @@ export default function InventoryClient({
   const [isDeviceModalOpen, setIsDeviceModalOpen] = useState(false);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [isBulkMoveModalOpen, setIsBulkMoveModalOpen] = useState(false);
+  const [isBulkConditionModalOpen, setIsBulkConditionModalOpen] = useState(false);
+  const [bulkConditionNote, setBulkConditionNote] = useState("");
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   // Bulk Move State
@@ -147,9 +152,22 @@ export default function InventoryClient({
   const [roomSearchQuery, setRoomSearchQuery] = useState("");
   const [filterRoomBuilding, setFilterRoomBuilding] = useState("ALL");
   const [filterRoomFloor, setFilterRoomFloor] = useState("ALL");
-  const [deviceData, setDeviceData] = useState({
+  const [deviceData, setDeviceData] = useState<{
+    id: string;
+    name: string;
+    model: string;
+    serialNumber: string;
+    inventoryCode: string;
+    specifications: string;
+    description: string;
+    condition: "WORKING" | "BROKEN";
+    statusNote: string;
+    categoryId: string;
+    roomId: string;
+    quantity: number;
+  }>({
     id: "", name: "", model: "", serialNumber: "", inventoryCode: "", 
-    specifications: "", description: "", categoryId: "", roomId: "", quantity: 1
+    specifications: "", description: "", condition: "WORKING", statusNote: "", categoryId: "", roomId: "", quantity: 1
   });
 
   // Bulk Add state
@@ -161,9 +179,313 @@ export default function InventoryClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [filterCategory, setFilterCategory] = useState("ALL");
   const [filterBuilding, setFilterBuilding] = useState("ALL");
+  const [filterCondition, setFilterCondition] = useState<"ALL" | "WORKING" | "BROKEN">("ALL");
   
   // Accordion state (Qurilmalar guruhlari uchun)
   const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
+
+  // Umumiy (Overview) bo'limi filtrlari va tanlangan kategoriya modali state'lari
+  const [overviewConditionFilter, setOverviewConditionFilter] = useState<"ALL" | "WORKING" | "BROKEN">("ALL");
+  const [overviewSearchQuery, setOverviewSearchQuery] = useState("");
+  const [overviewGroupFilter, setOverviewGroupFilter] = useState("ALL");
+  const [selectedOverviewCategoryId, setSelectedOverviewCategoryId] = useState<string | null>(null);
+  const [overviewModalRoomSearch, setOverviewModalRoomSearch] = useState("");
+
+  // Har bir kategoriya bo'yicha Yaroqli / Yaroqsiz / Jami sonlari
+  const { workingDevicesCount, brokenDevicesCount, categoryConditionStats } = useMemo(() => {
+    let working = 0;
+    let broken = 0;
+    const stats = new Map<string, { total: number; working: number; broken: number }>();
+
+    for (const d of devices) {
+      const isBroken = d.condition === "BROKEN";
+      if (isBroken) broken += 1;
+      else working += 1;
+
+      const entry = stats.get(d.categoryId) || { total: 0, working: 0, broken: 0 };
+      entry.total += 1;
+      if (isBroken) entry.broken += 1;
+      else entry.working += 1;
+      stats.set(d.categoryId, entry);
+    }
+
+    return {
+      workingDevicesCount: working,
+      brokenDevicesCount: broken,
+      categoryConditionStats: stats,
+    };
+  }, [devices]);
+
+  const getOverviewCategoryCount = (categoryId: string, fallbackTotal: number) => {
+    const stat = categoryConditionStats.get(categoryId);
+    if (!stat) return overviewConditionFilter === "ALL" ? fallbackTotal : 0;
+    if (overviewConditionFilter === "WORKING") return stat.working;
+    if (overviewConditionFilter === "BROKEN") return stat.broken;
+    return stat.total;
+  };
+
+  const overviewTypeGroups = useMemo(() => {
+    const groups = new Map<string, { categoryCount: number; deviceCount: number }>();
+    for (const c of categories) {
+      const label = extractCategoryGroupLabel(c.name || "");
+      const countForCondition = getOverviewCategoryCount(c.id, c._count?.devices || 0);
+      if (label.length >= 2) {
+        const prev = groups.get(label) || { categoryCount: 0, deviceCount: 0 };
+        groups.set(label, {
+          categoryCount: prev.categoryCount + 1,
+          deviceCount: prev.deviceCount + countForCondition,
+        });
+      }
+    }
+    return Array.from(groups.entries())
+      .filter(([, stats]) =>
+        stats.categoryCount >= 2 &&
+        (overviewConditionFilter === "ALL" || stats.deviceCount > 0)
+      )
+      .map(([label, stats]) => ({
+        label,
+        categoryCount: stats.categoryCount,
+        deviceCount: stats.deviceCount,
+      }))
+      .sort(
+        (a, b) =>
+          b.deviceCount - a.deviceCount ||
+          a.label.localeCompare(b.label, undefined, { sensitivity: "base" })
+      );
+  }, [categories, categoryConditionStats, overviewConditionFilter]);
+
+  const filteredOverviewCategories = useMemo(() => {
+    const q = normalizeCategoryText(overviewSearchQuery);
+    return [...categories]
+      .filter((c: any) => {
+        const countForCondition = getOverviewCategoryCount(c.id, c._count?.devices || 0);
+        if (overviewConditionFilter !== "ALL" && countForCondition === 0) {
+          return false;
+        }
+        if (overviewGroupFilter !== "ALL") {
+          if (extractCategoryGroupLabel(c.name || "") !== overviewGroupFilter) {
+            return false;
+          }
+        }
+        if (q) {
+          const haystack = normalizeCategoryText(
+            `${c.name || ""} ${c.defaultName || ""} ${c.defaultModel || ""} ${c.specTemplate || ""}`
+          );
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a: any, b: any) =>
+        (a.name || "").localeCompare(b.name || "", undefined, {
+          numeric: true,
+          sensitivity: "base",
+        })
+      );
+  }, [categories, overviewSearchQuery, overviewGroupFilter, overviewConditionFilter, categoryConditionStats]);
+
+  const filteredOverviewTotalDevices = useMemo(
+    () =>
+      filteredOverviewCategories.reduce(
+        (sum: number, c: any) => sum + getOverviewCategoryCount(c.id, c._count?.devices || 0),
+        0
+      ),
+    [filteredOverviewCategories, categoryConditionStats, overviewConditionFilter]
+  );
+
+  const selectedOverviewCategory = useMemo(
+    () =>
+      selectedOverviewCategoryId
+        ? categoriesById.get(selectedOverviewCategoryId) || null
+        : null,
+    [selectedOverviewCategoryId, categoriesById]
+  );
+
+  const selectedCategoryRoomsBreakdown = useMemo(() => {
+    if (!selectedOverviewCategoryId) return [];
+    const matchingDevices = devices.filter((d: any) => {
+      if (d.categoryId !== selectedOverviewCategoryId) return false;
+      const cond = d.condition === "BROKEN" ? "BROKEN" : "WORKING";
+      if (overviewConditionFilter !== "ALL" && cond !== overviewConditionFilter) {
+        return false;
+      }
+      return true;
+    });
+
+    const roomMap = new Map<
+      string,
+      {
+        roomId: string;
+        buildingName: string;
+        floor: number | null;
+        roomName: string;
+        department: string;
+        responsiblePerson: string;
+        count: number;
+        workingCount: number;
+        brokenCount: number;
+        codes: string[];
+        notes: string[];
+      }
+    >();
+
+    for (const d of matchingDevices) {
+      const rId = d.roomId || "unassigned";
+      const existing = roomMap.get(rId) || {
+        roomId: rId,
+        buildingName: d.room?.building?.name || "",
+        floor: d.room?.floor ?? null,
+        roomName: d.room?.name || "Xonaga biriktirilmagan",
+        department: d.room?.department || "",
+        responsiblePerson: d.room?.responsiblePerson || "",
+        count: 0,
+        workingCount: 0,
+        brokenCount: 0,
+        codes: [] as string[],
+        notes: [] as string[],
+      };
+      existing.count += 1;
+      if (d.condition === "BROKEN") {
+        existing.brokenCount += 1;
+        if (d.statusNote && d.statusNote.trim()) {
+          const noteTrim = d.statusNote.trim();
+          if (!existing.notes.includes(noteTrim)) {
+            existing.notes.push(noteTrim);
+          }
+        }
+      } else {
+        existing.workingCount += 1;
+      }
+
+      const inv = (d.inventoryCode || "").trim();
+      const sn = (d.serialNumber || "").trim();
+      if (inv && sn && inv !== sn) {
+        existing.codes.push(`${inv} (${sn})`);
+      } else if (inv) {
+        existing.codes.push(inv);
+      } else if (sn) {
+        existing.codes.push(sn);
+      }
+
+      roomMap.set(rId, existing);
+    }
+
+    return Array.from(roomMap.values()).sort((a, b) => {
+      if (a.roomId === "unassigned") return 1;
+      if (b.roomId === "unassigned") return -1;
+      const bComp = (a.buildingName || "").localeCompare(
+        b.buildingName || "",
+        undefined,
+        { numeric: true, sensitivity: "base" }
+      );
+      if (bComp !== 0) return bComp;
+      const fA = a.floor ?? 999;
+      const fB = b.floor ?? 999;
+      if (fA !== fB) return fA - fB;
+      return (a.roomName || "").localeCompare(b.roomName || "", undefined, {
+        numeric: true,
+        sensitivity: "base",
+      });
+    });
+  }, [selectedOverviewCategoryId, devices, overviewConditionFilter]);
+
+  const filteredModalRoomRows = useMemo(() => {
+    const q = overviewModalRoomSearch.trim().toLowerCase();
+    if (!q) return selectedCategoryRoomsBreakdown;
+    return selectedCategoryRoomsBreakdown.filter(
+      (row) =>
+        row.roomName.toLowerCase().includes(q) ||
+        row.buildingName.toLowerCase().includes(q) ||
+        row.department.toLowerCase().includes(q) ||
+        row.responsiblePerson.toLowerCase().includes(q) ||
+        row.codes.some((code) => code.toLowerCase().includes(q)) ||
+        row.notes.some((note) => note.toLowerCase().includes(q))
+    );
+  }, [selectedCategoryRoomsBreakdown, overviewModalRoomSearch]);
+
+  const filteredModalTotalDevices = useMemo(
+    () => filteredModalRoomRows.reduce((sum, row) => sum + row.count, 0),
+    [filteredModalRoomRows]
+  );
+
+  const filteredModalTotalWorking = useMemo(
+    () => filteredModalRoomRows.reduce((sum, row) => sum + row.workingCount, 0),
+    [filteredModalRoomRows]
+  );
+
+  const filteredModalTotalBroken = useMemo(
+    () => filteredModalRoomRows.reduce((sum, row) => sum + row.brokenCount, 0),
+    [filteredModalRoomRows]
+  );
+
+  const exportSelectedCategoryRoomsCSV = () => {
+    if (!selectedOverviewCategory) return;
+    const header = [
+      "№",
+      "Kategoriya",
+      "Bino",
+      "Qavat",
+      "Xona",
+      "Kafedra / Bo'lim",
+      "Xona mas'uli",
+      "Inventar / Seriya raqamlari",
+      "Yaroqli",
+      "Yaroqsiz",
+      "Nosozlik izohlari",
+      "Jami",
+    ];
+
+    const dataRows = filteredModalRoomRows.map((row, idx) => [
+      String(idx + 1),
+      selectedOverviewCategory.name || "-",
+      row.roomId === "unassigned" ? "-" : row.buildingName || "-",
+      row.roomId === "unassigned"
+        ? "-"
+        : row.floor !== null
+          ? `${row.floor}-qavat`
+          : "-",
+      row.roomName,
+      row.department || "-",
+      row.responsiblePerson || "-",
+      row.codes.length > 0 ? row.codes.join(", ") : "-",
+      String(row.workingCount),
+      String(row.brokenCount),
+      row.notes.length > 0 ? row.notes.join("; ") : "-",
+      String(row.count),
+    ]);
+
+    const totalRow = [
+      "",
+      selectedOverviewCategory.name || "-",
+      "JAMI",
+      "",
+      `${filteredModalRoomRows.length} ta xona`,
+      "",
+      "",
+      "",
+      String(filteredModalTotalWorking),
+      String(filteredModalTotalBroken),
+      "",
+      String(filteredModalTotalDevices),
+    ];
+
+    const csvContent =
+      "\uFEFF" +
+      [header, ...dataRows, totalRow]
+        .map((r) =>
+          r.map((item) => `"${String(item).replace(/"/g, '""')}"`).join(";")
+        )
+        .join("\n");
+
+    const safeName = String(selectedOverviewCategory.name || "kategoriya")
+      .replace(/[^\w\u0400-\u04FF-]+/g, "_")
+      .replace(/^_+|_+$/g, "");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `${safeName}_xonalar_${new Date().toLocaleDateString()}.csv`;
+    link.click();
+  };
   
   // Kategoriya tahrirlash va filtr state'lari
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
@@ -589,6 +911,39 @@ export default function InventoryClient({
     }
   };
 
+  const handleBulkMarkWorking = async () => {
+    if (selectedDeviceIds.length === 0) return toast.error("Qurilmalar tanlanmagan");
+    setLoading(true);
+    const res = await bulkUpdateDeviceCondition(selectedDeviceIds, "WORKING", null);
+    setLoading(false);
+
+    if (res.error) {
+      toast.error(res.error);
+    } else {
+      toast.success(`${res.count || selectedDeviceIds.length} ta qurilma "Yaroqli" holatiga o'tkazildi`);
+      setSelectedDeviceIds([]);
+      router.refresh();
+    }
+  };
+
+  const handleBulkMarkBrokenSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedDeviceIds.length === 0) return toast.error("Qurilmalar tanlanmagan");
+    setLoading(true);
+    const res = await bulkUpdateDeviceCondition(selectedDeviceIds, "BROKEN", bulkConditionNote);
+    setLoading(false);
+
+    if (res.error) {
+      toast.error(res.error);
+    } else {
+      toast.success(`${res.count || selectedDeviceIds.length} ta qurilma "Yaroqsiz" holatiga o'tkazildi`);
+      setSelectedDeviceIds([]);
+      setBulkConditionNote("");
+      setIsBulkConditionModalOpen(false);
+      router.refresh();
+    }
+  };
+
   // 5. Xona bo'yicha ko'p qurilma qo'shish (Bulk Add)
   const handleBulkSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -598,34 +953,13 @@ export default function InventoryClient({
     if (validRows.length === 0) return toast.error("Kamida bitta qurilma to'ldirilishi shart");
     
     setLoading(true);
-    let hasError = false;
-    let totalAdded = 0;
-
-    for (const row of validRows) {
-      const qty = Math.max(1, row.quantity || 1);
-      for (let i = 0; i < qty; i++) {
-        const res = await createDevice({
-          name: row.name,
-          model: row.model,
-          specifications: row.specifications,
-          categoryId: row.categoryId,
-          roomId: bulkRoomId,
-          serialNumber: "",
-          inventoryCode: "",
-          description: "",
-        });
-        if (res.error) { hasError = true; break; }
-        else totalAdded++;
-      }
-      if (hasError) break;
-    }
-
+    const res = await bulkCreateRoomDevices(bulkRoomId, validRows);
     setLoading(false);
-    if (hasError) {
-      toast.error("Xatolik yuz berdi. Ba'zi qurilmalar qo'shilmadi.");
+
+    if (res.error) {
+      toast.error(res.error || "Xatolik yuz berdi. Ba'zi qurilmalar qo'shilmadi.");
     } else {
-      toast.success(`${totalAdded} ta qurilma muvaffaqiyatli qo'shildi!`);
-      // Reset bulk form
+      toast.success(`${res.count || 0} ta qurilma muvaffaqiyatli qo'shildi!`);
       setBulkRoomId("");
       setBulkBuildingId("");
       setBulkRows([emptyBulkRow()]);
@@ -708,12 +1042,24 @@ export default function InventoryClient({
              return;
           }
 
+          const rawCondition = getCol(['holat', 'condition', 'status']).toLowerCase();
+          const condition: "WORKING" | "BROKEN" =
+            rawCondition.includes("yaroqsiz") ||
+            rawCondition.includes("broken") ||
+            rawCondition.includes("nosoz") ||
+            rawCondition.includes("неисправ")
+              ? "BROKEN"
+              : "WORKING";
+          const rawStatusNote = getCol(['izoh', 'sabab', 'note']);
+
           parsedDevices.push({
             name: getCol(['nomi', 'name', 'qurilma']) || "Nomsiz qurilma",
             model: getCol(['model', 'rusumi']),
             serialNumber: getCol(['seriya', 'serial']),
             inventoryCode: getCol(['inventar', 'inv']),
             specifications: getCol(['xarakteristika', 'spec']),
+            condition,
+            statusNote: condition === "BROKEN" && rawStatusNote && rawStatusNote !== "-" ? rawStatusNote : "",
             categoryId,
             roomId
           });
@@ -745,7 +1091,7 @@ export default function InventoryClient({
   };
 
   const exportToCSV = () => {
-    const header = ["Kategoriya", "Nomi", "Modeli", "Seriya raqami", "Inventar kodi", "Bino", "Xona", "Kafedra / Bo'lim", "Xarakteristika", "Soni"];
+    const header = ["Kategoriya", "Nomi", "Modeli", "Holati", "Nosozlik izohi", "Seriya raqami", "Inventar kodi", "Bino", "Xona", "Kafedra / Bo'lim", "Xarakteristika", "Soni"];
     const rows = devices.map((d: any) => {
       // Smart fallback agar qurilmada xarakteristika bo'sh bo'lsa
       const rawSpec = d.specifications && d.specifications.trim() 
@@ -758,10 +1104,15 @@ export default function InventoryClient({
         ? d.model
         : (d.category?.defaultModel || "-");
 
+      const conditionLabel = d.condition === "BROKEN" ? "Yaroqsiz" : "Yaroqli";
+      const statusNoteLabel = d.condition === "BROKEN" && d.statusNote ? String(d.statusNote).replace(/[\t\r\n]+/g, " ").trim() : "-";
+
       return [
         d.category?.name || "-",
         d.name,
         rawModel,
+        conditionLabel,
+        statusNoteLabel,
         d.serialNumber || "-",
         d.inventoryCode || "-",
         d.room?.building?.name || "-",
@@ -788,11 +1139,14 @@ export default function InventoryClient({
   const filteredDevices = devices.filter((d: any) => {
     const matchesSearch = (d.name || "").toLowerCase().includes(searchQuery.toLowerCase()) || 
                           (d.model || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          (d.serialNumber || "").toLowerCase().includes(searchQuery.toLowerCase());
+                          (d.serialNumber || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          (d.statusNote || "").toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = filterCategory === "ALL" || d.categoryId === filterCategory;
     const matchesBuilding = filterBuilding === "ALL" || d.room?.buildingId === filterBuilding;
+    const devCondition = d.condition === "BROKEN" ? "BROKEN" : "WORKING";
+    const matchesCondition = filterCondition === "ALL" || devCondition === filterCondition;
     
-    return matchesSearch && matchesCategory && matchesBuilding;
+    return matchesSearch && matchesCategory && matchesBuilding && matchesCondition;
   });
 
   // Qurilmalarni xonalar bo'yicha guruhlash
@@ -835,7 +1189,7 @@ export default function InventoryClient({
   // Filter o'zgarganda sahifani 1 ga qaytarish
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, filterCategory, filterBuilding]);
+  }, [searchQuery, filterCategory, filterBuilding, filterCondition]);
 
   const currentGroupedArray = groupedArray.slice(
     (currentPage - 1) * ITEMS_PER_PAGE,
@@ -906,46 +1260,271 @@ export default function InventoryClient({
       {/* Overview Tab */}
       {activeTab === "overview" && (
         <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600">
-                <Building className="w-6 h-6" />
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+            <div className="bg-white dark:bg-[#111827] rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 shrink-0">
+                <Building className="w-5 h-5" />
               </div>
-              <div>
-                <p className="text-sm font-medium text-slate-500">Jami Binolar</p>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-500 truncate">Jami Binolar</p>
                 <p className="text-2xl font-bold text-slate-900 dark:text-white">{buildings.length}</p>
               </div>
             </div>
-            <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-amber-600">
-                <DoorOpen className="w-6 h-6" />
+
+            <div className="bg-white dark:bg-[#111827] rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-amber-600 shrink-0">
+                <DoorOpen className="w-5 h-5" />
               </div>
-              <div>
-                <p className="text-sm font-medium text-slate-500">Jami Xonalar</p>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-500 truncate">Jami Xonalar</p>
                 <p className="text-2xl font-bold text-slate-900 dark:text-white">{rooms.length}</p>
               </div>
             </div>
-            <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600">
-                <Laptop className="w-6 h-6" />
+
+            <button
+              type="button"
+              onClick={() => setOverviewConditionFilter("ALL")}
+              className={`text-left bg-white dark:bg-[#111827] rounded-2xl p-5 border shadow-sm flex items-center gap-3.5 transition-all cursor-pointer ${
+                overviewConditionFilter === "ALL"
+                  ? "border-blue-500 ring-2 ring-blue-500/20"
+                  : "border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700"
+              }`}
+            >
+              <div className="w-11 h-11 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 shrink-0">
+                <Laptop className="w-5 h-5" />
               </div>
-              <div>
-                <p className="text-sm font-medium text-slate-500">Jami Qurilmalar</p>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-500 truncate">Jami Qurilmalar</p>
                 <p className="text-2xl font-bold text-slate-900 dark:text-white">{devices.length}</p>
               </div>
-            </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setOverviewConditionFilter(
+                  overviewConditionFilter === "WORKING" ? "ALL" : "WORKING"
+                )
+              }
+              className={`text-left bg-white dark:bg-[#111827] rounded-2xl p-5 border shadow-sm flex items-center gap-3.5 transition-all cursor-pointer ${
+                overviewConditionFilter === "WORKING"
+                  ? "border-emerald-500 ring-2 ring-emerald-500/25 bg-emerald-50/40 dark:bg-emerald-950/20"
+                  : "border-slate-200 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-700"
+              }`}
+            >
+              <div className="w-11 h-11 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 shrink-0">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400 truncate">
+                  Yaroqli texnikalar
+                </p>
+                <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">
+                  {workingDevicesCount}
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setOverviewConditionFilter(
+                  overviewConditionFilter === "BROKEN" ? "ALL" : "BROKEN"
+                )
+              }
+              className={`col-span-2 md:col-span-1 text-left bg-white dark:bg-[#111827] rounded-2xl p-5 border shadow-sm flex items-center gap-3.5 transition-all cursor-pointer ${
+                overviewConditionFilter === "BROKEN"
+                  ? "border-red-500 ring-2 ring-red-500/25 bg-red-50/40 dark:bg-red-950/20"
+                  : "border-slate-200 dark:border-slate-800 hover:border-red-400 dark:hover:border-red-700"
+              }`}
+            >
+              <div className="w-11 h-11 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-600 shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-red-700 dark:text-red-400 truncate">
+                  Yaroqsiz texnikalar
+                </p>
+                <p className="text-2xl font-bold text-red-600 dark:text-red-400">
+                  {brokenDevicesCount}
+                </p>
+              </div>
+            </button>
           </div>
           
-          <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
-            <h3 className="text-lg font-semibold mb-4 text-slate-900 dark:text-white">Kategoriyalar bo'yicha taqsimot</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-              {categories.map((c: any) => (
-                <div key={c.id} className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/50 flex flex-col items-center justify-center text-center">
-                  <span className="text-3xl font-bold text-blue-600 dark:text-blue-400 mb-1">{c._count?.devices || 0}</span>
-                  <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{c.name}</span>
+          <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                    Kategoriyalar bo&apos;yicha taqsimot
+                  </h3>
+                  {overviewConditionFilter === "WORKING" && (
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+                      Faqat Yaroqli
+                    </span>
+                  )}
+                  {overviewConditionFilter === "BROKEN" && (
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
+                      Faqat Yaroqsiz
+                    </span>
+                  )}
                 </div>
-              ))}
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Istalgan qurilma ustiga bosib, u qaysi xonalarda borligini ko&apos;rishingiz mumkin
+                </p>
+              </div>
+
+              {/* Tezkor qidiruv */}
+              <div className="relative w-full md:w-72">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  value={overviewSearchQuery}
+                  onChange={(e) => setOverviewSearchQuery(e.target.value)}
+                  placeholder="Kategoriya qidirish..."
+                  className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50/70 dark:bg-slate-900/60 text-sm focus:bg-white dark:focus:bg-[#111827] focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                />
+                {overviewSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setOverviewSearchQuery("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                    title="Tozalash"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
             </div>
+
+            {/* Tezkor tur tugmalari (umumiy qurilmalar soni bilan) */}
+            {overviewTypeGroups.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setOverviewGroupFilter("ALL")}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                    overviewGroupFilter === "ALL"
+                      ? "bg-blue-600 text-white shadow-sm"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  Barchasi (
+                  {overviewConditionFilter === "WORKING"
+                    ? workingDevicesCount
+                    : overviewConditionFilter === "BROKEN"
+                      ? brokenDevicesCount
+                      : devices.length}
+                  )
+                </button>
+                {overviewTypeGroups.map((group) => (
+                  <button
+                    key={group.label}
+                    type="button"
+                    onClick={() =>
+                      setOverviewGroupFilter(
+                        overviewGroupFilter === group.label ? "ALL" : group.label
+                      )
+                    }
+                    className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+                      overviewGroupFilter === group.label
+                        ? "bg-blue-600 text-white shadow-sm"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                    }`}
+                  >
+                    {group.label} ({group.deviceCount})
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Filtr natijasi satri */}
+            {(overviewConditionFilter !== "ALL" || overviewGroupFilter !== "ALL" || overviewSearchQuery.trim() !== "") && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-blue-50/70 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/40 text-xs">
+                <span className="text-slate-700 dark:text-slate-300">
+                  {overviewConditionFilter === "WORKING" && (
+                    <strong className="text-emerald-700 dark:text-emerald-400 mr-1">Yaroqli:</strong>
+                  )}
+                  {overviewConditionFilter === "BROKEN" && (
+                    <strong className="text-red-600 dark:text-red-400 mr-1">Yaroqsiz:</strong>
+                  )}
+                  Topildi:{" "}
+                  <strong>{filteredOverviewCategories.length}</strong> ta kategoriya • Jami{" "}
+                  <strong className="text-blue-600 dark:text-blue-400">
+                    {filteredOverviewTotalDevices}
+                  </strong>{" "}
+                  ta qurilma
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOverviewConditionFilter("ALL");
+                    setOverviewSearchQuery("");
+                    setOverviewGroupFilter("ALL");
+                  }}
+                  className="text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
+                >
+                  Filtrni tozalash
+                </button>
+              </div>
+            )}
+
+            {/* Kategoriya kartalari */}
+            {filteredOverviewCategories.length === 0 ? (
+              <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                {overviewConditionFilter === "BROKEN" && brokenDevicesCount === 0
+                  ? "Hozircha yaroqsiz qurilmalar mavjud emas."
+                  : "Filtr bo'yicha mos kategoriya topilmadi."}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                {filteredOverviewCategories.map((c: any) => {
+                  const count = getOverviewCategoryCount(c.id, c._count?.devices || 0);
+                  const brokenInCat = categoryConditionStats.get(c.id)?.broken || 0;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedOverviewCategoryId(c.id);
+                        setOverviewModalRoomSearch("");
+                      }}
+                      className={`group p-4 rounded-xl border hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col items-center justify-center text-center cursor-pointer focus:outline-none focus:ring-2 ${
+                        overviewConditionFilter === "BROKEN"
+                          ? "bg-red-50/40 dark:bg-red-950/20 border-red-200/80 dark:border-red-900/50 hover:border-red-400 focus:ring-red-500"
+                          : overviewConditionFilter === "WORKING"
+                            ? "bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-900/50 hover:border-emerald-400 focus:ring-emerald-500"
+                            : "bg-slate-50 dark:bg-slate-800/50 border-slate-100 dark:border-slate-700/50 hover:border-blue-400 dark:hover:border-blue-500 hover:bg-blue-50/40 dark:hover:bg-blue-900/20 focus:ring-blue-500"
+                      }`}
+                    >
+                      <span
+                        className={`text-3xl font-bold mb-1 group-hover:scale-105 transition-transform ${
+                          overviewConditionFilter === "BROKEN"
+                            ? "text-red-600 dark:text-red-400"
+                            : overviewConditionFilter === "WORKING"
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-blue-600 dark:text-blue-400"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                      <span className="text-sm font-medium text-slate-700 dark:text-slate-200 line-clamp-2">
+                        {c.name}
+                      </span>
+                      {overviewConditionFilter === "ALL" && brokenInCat > 0 && (
+                        <span className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
+                          {brokenInCat} yaroqsiz
+                        </span>
+                      )}
+                      <span className="text-[11px] text-blue-600 dark:text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity mt-1 font-medium">
+                        Xonalarni ko&apos;rish →
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1184,12 +1763,21 @@ export default function InventoryClient({
               <option value="ALL">Barcha binolar</option>
               {buildings.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
+            <select 
+              className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none"
+              value={filterCondition}
+              onChange={(e) => setFilterCondition(e.target.value as "ALL" | "WORKING" | "BROKEN")}
+            >
+              <option value="ALL">Barcha holatlar</option>
+              <option value="WORKING">Yaroqli</option>
+              <option value="BROKEN">Yaroqsiz</option>
+            </select>
             <button 
               onClick={() => { 
-                setDeviceData({ id: "", name: "", model: "", serialNumber: "", inventoryCode: "", specifications: "", description: "", categoryId: "", roomId: "", quantity: 1 }); 
+                setDeviceData({ id: "", name: "", model: "", serialNumber: "", inventoryCode: "", specifications: "", description: "", condition: "WORKING", statusNote: "", categoryId: "", roomId: "", quantity: 1 }); 
                 setIsDeviceModalOpen(true); 
               }}
-              className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
+              className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" /> Qurilma qo'shish
             </button>
@@ -1200,34 +1788,55 @@ export default function InventoryClient({
                 setBulkRows([emptyBulkRow()]);
                 setIsBulkModalOpen(true);
               }}
-              className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2"
+              className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
             >
               <Layers className="w-4 h-4" /> Xona bo'yicha qo'shish
             </button>
-            {selectedDeviceIds.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <button 
-                  onClick={() => setIsBulkMoveModalOpen(true)}
-                  className="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
-                >
-                  Ko'chirish ({selectedDeviceIds.length})
-                </button>
-                <button 
-                  onClick={handleBulkDelete}
-                  disabled={loading}
-                  className="px-4 py-2 bg-red-600 text-white rounded-xl text-sm font-medium hover:bg-red-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
-                >
-                  <Trash2 className="w-4 h-4" /> {loading ? "O'chirilmoqda..." : `O'chirish (${selectedDeviceIds.length})`}
-                </button>
-                <button 
-                  onClick={() => setSelectedDeviceIds([])}
-                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-medium transition-colors"
-                >
-                  Bekor qilish
-                </button>
-              </div>
-            )}
           </div>
+
+          {selectedDeviceIds.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/50">
+              <span className="text-xs font-semibold text-blue-800 dark:text-blue-200 mr-1">
+                Tanlangan: {selectedDeviceIds.length} ta
+              </span>
+              <button 
+                onClick={handleBulkMarkWorking}
+                disabled={loading}
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" /> Yaroqli qilish
+              </button>
+              <button 
+                onClick={() => {
+                  setBulkConditionNote("");
+                  setIsBulkConditionModalOpen(true);
+                }}
+                disabled={loading}
+                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" /> Yaroqsiz qilish
+              </button>
+              <button 
+                onClick={() => setIsBulkMoveModalOpen(true)}
+                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                Ko'chirish ({selectedDeviceIds.length})
+              </button>
+              <button 
+                onClick={handleBulkDelete}
+                disabled={loading}
+                className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> {loading ? "O'chirilmoqda..." : `O'chirish (${selectedDeviceIds.length})`}
+              </button>
+              <button 
+                onClick={() => setSelectedDeviceIds([])}
+                className="px-3 py-1.5 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium transition-colors ml-auto cursor-pointer"
+              >
+                Bekor qilish
+              </button>
+            </div>
+          )}
 
           {groupedArray.length === 0 ? (
             <div className="bg-white dark:bg-[#111827] rounded-2xl p-12 text-center text-slate-500 border border-slate-200 dark:border-slate-800 shadow-sm">
@@ -1259,7 +1868,12 @@ export default function InventoryClient({
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2">
+                      {group.devices.some((d: any) => d.condition === "BROKEN") && (
+                        <span className="text-xs font-semibold px-2.5 py-1 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800/50 rounded-full text-red-700 dark:text-red-300">
+                          {group.devices.filter((d: any) => d.condition === "BROKEN").length} yaroqsiz
+                        </span>
+                      )}
                       <span className="text-sm font-medium px-3 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-full text-blue-600 dark:text-blue-400 shadow-sm">
                         {group.devices.length} ta qurilma
                       </span>
@@ -1290,6 +1904,7 @@ export default function InventoryClient({
                             <th className="px-3 py-3 w-10 text-center text-xs">№</th>
                             <th className="px-6 py-3">Qurilma (Model)</th>
                             <th className="px-6 py-3">Kategoriya</th>
+                            <th className="px-6 py-3">Holati</th>
                             <th className="px-6 py-3">Seriya / Inventar</th>
                             <th className="px-6 py-3 text-right">Amallar</th>
                           </tr>
@@ -1318,11 +1933,29 @@ export default function InventoryClient({
                                 </span>
                               </td>
                               <td className="px-6 py-4">
+                                {d.condition === "BROKEN" ? (
+                                  <div>
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300">
+                                      <AlertTriangle className="w-3 h-3" /> Yaroqsiz
+                                    </span>
+                                    {d.statusNote && (
+                                      <p className="text-xs text-red-600 dark:text-red-400 mt-0.5 max-w-[200px] truncate" title={d.statusNote}>
+                                        {d.statusNote}
+                                      </p>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                                    <CheckCircle2 className="w-3 h-3" /> Yaroqli
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-6 py-4">
                                 <div className="text-sm font-mono text-slate-600 dark:text-slate-400">{d.serialNumber || "-"}</div>
                                 {d.inventoryCode && <div className="text-xs font-mono text-slate-400 mt-0.5">Inv: {d.inventoryCode}</div>}
                               </td>
                               <td className="px-6 py-4 text-right space-x-2">
-                                <button onClick={() => { setDeviceData({...d, roomId: d.roomId || ""}); setIsDeviceModalOpen(true); }} className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors">
+                                <button onClick={() => { setDeviceData({...d, roomId: d.roomId || "", condition: d.condition === "BROKEN" ? "BROKEN" : "WORKING", statusNote: d.statusNote || ""}); setIsDeviceModalOpen(true); }} className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors">
                                   <Edit className="w-4 h-4" />
                                 </button>
                                 <button onClick={() => handleDeleteDevice(d.id)} className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors">
@@ -1830,6 +2463,43 @@ export default function InventoryClient({
             <input type="text" placeholder="Yadro: i5, RAM: 8GB..." value={deviceData.specifications} onChange={e => setDeviceData({...deviceData, specifications: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Texnik holati *</label>
+              <select
+                value={deviceData.condition}
+                onChange={e => {
+                  const nextCond = e.target.value === "BROKEN" ? "BROKEN" : "WORKING";
+                  setDeviceData({
+                    ...deviceData,
+                    condition: nextCond,
+                    statusNote: nextCond === "WORKING" ? "" : deviceData.statusNote,
+                  });
+                }}
+                className={`w-full p-2 border rounded-xl text-sm font-medium ${
+                  deviceData.condition === "BROKEN"
+                    ? "border-red-300 dark:border-red-800 bg-red-50/60 dark:bg-red-950/30 text-red-700 dark:text-red-300"
+                    : "border-emerald-300 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300"
+                }`}
+              >
+                <option value="WORKING">Yaroqli</option>
+                <option value="BROKEN">Yaroqsiz</option>
+              </select>
+            </div>
+            {deviceData.condition === "BROKEN" && (
+              <div>
+                <label className="block text-sm font-medium mb-1">Nosozlik sababi (ixtiyoriy)</label>
+                <input
+                  type="text"
+                  placeholder="Masalan: Ekrani singan, plata kuygan..."
+                  value={deviceData.statusNote}
+                  onChange={e => setDeviceData({ ...deviceData, statusNote: e.target.value })}
+                  className="w-full p-2 border border-red-200 dark:border-red-800/60 rounded-xl bg-transparent text-sm"
+                />
+              </div>
+            )}
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium mb-1">Joylashgan xonasi</label>
@@ -1903,17 +2573,18 @@ export default function InventoryClient({
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs font-semibold text-slate-500 uppercase">
-                  <th className="pb-2 pr-2 w-[22%]">Kategoriya *</th>
-                  <th className="pb-2 pr-2 w-[22%]">Nomi *</th>
-                  <th className="pb-2 pr-2 w-[22%]">Modeli</th>
+                  <th className="pb-2 pr-2 w-[20%]">Kategoriya *</th>
+                  <th className="pb-2 pr-2 w-[18%]">Nomi *</th>
+                  <th className="pb-2 pr-2 w-[17%]">Modeli</th>
                   <th className="pb-2 pr-2 w-[18%]">Xarakteristika</th>
-                  <th className="pb-2 pr-2 w-[10%] text-center">Soni</th>
-                  <th className="pb-2 w-[6%]"></th>
+                  <th className="pb-2 pr-2 w-[13%]">Holati</th>
+                  <th className="pb-2 pr-2 w-[9%] text-center">Soni</th>
+                  <th className="pb-2 w-[5%]"></th>
                 </tr>
               </thead>
               <tbody className="space-y-2">
                 {bulkRows.map((row, index) => (
-                  <tr key={index} className="group">
+                  <tr key={index} className="group align-top">
                     <td className="pr-2 py-1">
                       <select 
                         required
@@ -1963,6 +2634,38 @@ export default function InventoryClient({
                         onChange={e => updateBulkRow(index, "specifications", e.target.value)}
                         className="w-full p-2 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
                       />
+                    </td>
+                    <td className="pr-2 py-1 space-y-1">
+                      <select
+                        value={row.condition}
+                        onChange={e => {
+                          const cond = e.target.value === "BROKEN" ? "BROKEN" : "WORKING";
+                          const updated = [...bulkRows];
+                          updated[index] = {
+                            ...updated[index],
+                            condition: cond,
+                            statusNote: cond === "WORKING" ? "" : updated[index].statusNote,
+                          };
+                          setBulkRows(updated);
+                        }}
+                        className={`w-full p-2 border rounded-lg text-xs font-semibold ${
+                          row.condition === "BROKEN"
+                            ? "border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300"
+                            : "border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
+                        }`}
+                      >
+                        <option value="WORKING">Yaroqli</option>
+                        <option value="BROKEN">Yaroqsiz</option>
+                      </select>
+                      {row.condition === "BROKEN" && (
+                        <input
+                          type="text"
+                          placeholder="Sababi (ixtiyoriy)..."
+                          value={row.statusNote}
+                          onChange={e => updateBulkRow(index, "statusNote", e.target.value)}
+                          className="w-full px-2 py-1.5 border border-red-200 dark:border-red-800/60 rounded-lg bg-white dark:bg-slate-900 text-xs"
+                        />
+                      )}
                     </td>
                     <td className="pr-2 py-1 text-center">
                       <input 
@@ -2070,6 +2773,283 @@ export default function InventoryClient({
           
           {loading && <p className="text-center text-sm text-blue-600">Yuklanmoqda, iltimos kuting...</p>}
         </div>
+      </Modal>
+
+      {/* Bulk Mark Broken Modal */}
+      <Modal
+        isOpen={isBulkConditionModalOpen}
+        onClose={() => setIsBulkConditionModalOpen(false)}
+        title={`Qurilmalarni "Yaroqsiz" deb belgilash (${selectedDeviceIds.length} ta)`}
+      >
+        <form onSubmit={handleBulkMarkBrokenSubmit} className="space-y-4">
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Tanlangan <strong>{selectedDeviceIds.length}</strong> ta qurilma{" "}
+            <span className="text-red-600 dark:text-red-400 font-semibold">Yaroqsiz</span>{" "}
+            holatiga o&apos;tkaziladi.
+          </p>
+          <div>
+            <label className="block text-sm font-medium mb-1">Nosozlik sababi / izohi (ixtiyoriy)</label>
+            <input
+              type="text"
+              placeholder="Masalan: Ekrani singan, plata kuygan, ta'mirga muhtoj..."
+              value={bulkConditionNote}
+              onChange={e => setBulkConditionNote(e.target.value)}
+              className="w-full p-2.5 border border-slate-300 dark:border-slate-700 rounded-xl bg-transparent text-sm focus:ring-2 focus:ring-red-500 outline-none"
+            />
+          </div>
+          <div className="flex gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setIsBulkConditionModalOpen(false)}
+              className="flex-1 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+            >
+              Bekor qilish
+            </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex-1 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer"
+            >
+              {loading ? "Saqlanmoqda..." : "Yaroqsiz deb belgilash"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Umumiy bo'lim: Kategoriya bo'yicha xonalar taqsimoti Modali */}
+      <Modal
+        isOpen={Boolean(selectedOverviewCategory)}
+        onClose={() => setSelectedOverviewCategoryId(null)}
+        title={
+          selectedOverviewCategory
+            ? `${selectedOverviewCategory.name} — Xonalar kesimida${
+                overviewConditionFilter === "WORKING"
+                  ? " (Faqat Yaroqli)"
+                  : overviewConditionFilter === "BROKEN"
+                    ? " (Faqat Yaroqsiz)"
+                    : ""
+              }`
+            : "Xonalar taqsimoti"
+        }
+        wide
+      >
+        {selectedOverviewCategory && (
+          <div className="space-y-4">
+            {/* Yuqori ma'lumot va amallar paneli */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/60">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                    <Laptop className="w-3.5 h-3.5" />
+                    Jami: {selectedCategoryRoomsBreakdown.reduce((s, r) => s + r.count, 0)} ta
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Yaroqli: {selectedCategoryRoomsBreakdown.reduce((s, r) => s + r.workingCount, 0)}
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    Yaroqsiz: {selectedCategoryRoomsBreakdown.reduce((s, r) => s + r.brokenCount, 0)}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                    <DoorOpen className="w-3.5 h-3.5" />
+                    {selectedCategoryRoomsBreakdown.filter((r) => r.roomId !== "unassigned").length} ta xona
+                  </span>
+                  {selectedOverviewCategory.defaultModel && (
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      Model: <strong className="text-slate-700 dark:text-slate-200">{selectedOverviewCategory.defaultModel}</strong>
+                    </span>
+                  )}
+                </div>
+                {selectedOverviewCategory.specTemplate && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
+                    {selectedOverviewCategory.specTemplate}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {selectedCategoryRoomsBreakdown.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={exportSelectedCategoryRoomsCSV}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    CSV yuklab olish
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const catId = selectedOverviewCategory.id;
+                    setSelectedOverviewCategoryId(null);
+                    setFilterCategory(catId);
+                    setFilterBuilding("ALL");
+                    setFilterCondition(overviewConditionFilter);
+                    setSearchQuery("");
+                    setActiveTab("devices");
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Qurilmalar bo&apos;limida ochish
+                </button>
+              </div>
+            </div>
+
+            {/* Modal ichida xona qidiruvi (xonalar 4 tadan ko'p bo'lganda juda qulay) */}
+            {selectedCategoryRoomsBreakdown.length > 4 && (
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input
+                  type="text"
+                  value={overviewModalRoomSearch}
+                  onChange={(e) => setOverviewModalRoomSearch(e.target.value)}
+                  placeholder="Xona, bino, kafedra, mas'ul shaxs yoki inventar kodi bo'yicha qidirish..."
+                  className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                />
+                {overviewModalRoomSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setOverviewModalRoomSearch("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Xonalar jadvali */}
+            {filteredModalRoomRows.length === 0 ? (
+              <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+                {selectedCategoryRoomsBreakdown.length === 0
+                  ? "Ushbu filtr bo'yicha hech qaysi xonada qurilma topilmadi."
+                  : "Qidiruvga mos xona topilmadi."}
+              </div>
+            ) : (
+              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm border-collapse">
+                    <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-xs uppercase font-semibold border-b border-slate-200 dark:border-slate-800">
+                      <tr>
+                        <th className="px-3 py-3 w-10 text-center">№</th>
+                        <th className="px-4 py-3">Bino va qavat</th>
+                        <th className="px-4 py-3">Xona nomi</th>
+                        <th className="px-4 py-3">Kafedra / Bo&apos;lim</th>
+                        <th className="px-4 py-3">Xona mas&apos;uli</th>
+                        <th className="px-4 py-3">Inventar / Seriya &amp; Izoh</th>
+                        <th className="px-3 py-3 text-center text-emerald-700 dark:text-emerald-400">Yaroqli</th>
+                        <th className="px-3 py-3 text-center text-red-600 dark:text-red-400">Yaroqsiz</th>
+                        <th className="px-3 py-3 text-center">Jami</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      {filteredModalRoomRows.map((row, idx) => (
+                        <tr
+                          key={row.roomId}
+                          className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
+                        >
+                          <td className="px-3 py-3 text-center text-xs font-semibold text-slate-400">
+                            {idx + 1}
+                          </td>
+                          <td className="px-4 py-3 text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                            {row.roomId === "unassigned" ? (
+                              <span className="text-slate-400 italic">—</span>
+                            ) : (
+                              <span>
+                                {row.buildingName || "-"}
+                                {row.floor !== null && (
+                                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                                    {" "}• {row.floor}-qavat
+                                  </span>
+                                )}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                            {row.roomId === "unassigned" ? (
+                              <span className="text-amber-600 dark:text-amber-400 italic font-medium">
+                                {row.roomName}
+                              </span>
+                            ) : (
+                              <div className="inline-flex items-center gap-2">
+                                <span>{row.roomName}</span>
+                                <Link
+                                  href={`/admin/inventory/rooms/${row.roomId}/passport`}
+                                  target="_blank"
+                                  className="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors"
+                                  title="Shu xonaning pasportini ochish"
+                                >
+                                  Pasport
+                                </Link>
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                            {row.department || <span className="text-slate-400 italic">—</span>}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">
+                            {row.responsiblePerson || <span className="text-slate-400 italic">—</span>}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400 max-w-[200px]">
+                            {row.codes.length > 0 && (
+                              <span className="line-clamp-2 block" title={row.codes.join(", ")}>
+                                {row.codes.join(", ")}
+                              </span>
+                            )}
+                            {row.notes.length > 0 && (
+                              <span className="text-red-600 dark:text-red-400 line-clamp-2 block mt-0.5" title={row.notes.join("; ")}>
+                                Izoh: {row.notes.join("; ")}
+                              </span>
+                            )}
+                            {row.codes.length === 0 && row.notes.length === 0 && (
+                              <span className="text-slate-400 italic">—</span>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-center font-semibold text-emerald-700 dark:text-emerald-400">
+                            {row.workingCount}
+                          </td>
+                          <td className="px-3 py-3 text-center font-semibold text-red-600 dark:text-red-400">
+                            {row.brokenCount}
+                          </td>
+                          <td className="px-3 py-3 text-center">
+                            <span className="inline-flex items-center justify-center min-w-[2rem] px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                              {row.count}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="bg-slate-100/80 dark:bg-slate-800/70 border-t-2 border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
+                      <tr>
+                        <td colSpan={2} className="px-4 py-3 text-right uppercase text-xs tracking-wider">
+                          JAMI:
+                        </td>
+                        <td colSpan={4} className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                          {filteredModalRoomRows.filter((r) => r.roomId !== "unassigned").length} ta xona
+                          {filteredModalRoomRows.some((r) => r.roomId === "unassigned")
+                            ? " (+ biriktirilmaganlar)"
+                            : ""}
+                        </td>
+                        <td className="px-3 py-3 text-center text-emerald-700 dark:text-emerald-400">
+                          {filteredModalTotalWorking}
+                        </td>
+                        <td className="px-3 py-3 text-center text-red-600 dark:text-red-400">
+                          {filteredModalTotalBroken}
+                        </td>
+                        <td className="px-3 py-3 text-center text-base text-blue-600 dark:text-blue-400">
+                          {filteredModalTotalDevices}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </Modal>
 
     </div>

@@ -88,6 +88,8 @@ export const getCachedInventoryData = unstable_cache(
           inventoryCode: true,
           specifications: true,
           description: true,
+          condition: true,
+          statusNote: true,
           categoryId: true,
           roomId: true,
           createdAt: true,
@@ -102,7 +104,7 @@ export const getCachedInventoryData = unstable_cache(
 
     return { categories, buildings, rooms, devices, departments };
   },
-  ["inventory-page-data-v2"],
+  ["inventory-page-data-v3"],
   { tags: [TAGS.inventory, TAGS.users], revalidate: 300 }
 );
 

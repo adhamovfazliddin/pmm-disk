@@ -11,6 +11,8 @@ export interface DepartmentRoomItem {
   floor: number | null;
   responsiblePerson: string | null;
   buildingName: string;
+  workingCount: number;
+  brokenCount: number;
   categorySummary: Array<{ categoryName: string; count: number }>;
   devices: Array<{
     id: string;
@@ -20,6 +22,8 @@ export interface DepartmentRoomItem {
     serialNumber: string | null;
     inventoryCode: string | null;
     specifications: string | null;
+    condition: "WORKING" | "BROKEN";
+    statusNote: string | null;
   }>;
 }
 
@@ -61,6 +65,8 @@ export default async function DepartmentRoomsPage() {
           serialNumber: true,
           inventoryCode: true,
           specifications: true,
+          condition: true,
+          statusNote: true,
           category: {
             select: {
               name: true,
@@ -76,9 +82,14 @@ export default async function DepartmentRoomsPage() {
   const formattedRooms: DepartmentRoomItem[] = rooms
     .map((room) => {
       const countsMap = new Map<string, number>();
+      let workingCount = 0;
+      let brokenCount = 0;
       const devices = room.devices.map((d) => {
         const categoryName = d.category?.name || "Boshqa";
         countsMap.set(categoryName, (countsMap.get(categoryName) ?? 0) + 1);
+        const condition: "WORKING" | "BROKEN" = d.condition === "BROKEN" ? "BROKEN" : "WORKING";
+        if (condition === "BROKEN") brokenCount += 1;
+        else workingCount += 1;
         return {
           id: d.id,
           name: d.name,
@@ -87,6 +98,8 @@ export default async function DepartmentRoomsPage() {
           serialNumber: d.serialNumber,
           inventoryCode: d.inventoryCode,
           specifications: d.specifications?.trim() || d.category?.specTemplate?.trim() || null,
+          condition,
+          statusNote: d.statusNote || null,
         };
       });
 
@@ -100,6 +113,8 @@ export default async function DepartmentRoomsPage() {
         floor: room.floor,
         responsiblePerson: room.responsiblePerson,
         buildingName: room.building?.name || "-",
+        workingCount,
+        brokenCount,
         categorySummary,
         devices,
       };

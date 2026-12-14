@@ -242,5 +242,8 @@ export const ru = {
   deviceModel: "Модель",
   inventoryCode: "Инвентарный / Серийный",
   specifications: "Характеристики",
+  deviceCondition: "Состояние",
+  conditionWorking: "Исправно",
+  conditionBroken: "Неисправно",
   roomPassport: "Паспорт",
 };

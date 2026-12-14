@@ -160,10 +160,15 @@ export default function RoomsViewClient({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 pl-8 md:pl-0">
+                    <div className="flex flex-wrap items-center gap-2 pl-8 md:pl-0">
                       <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
                         {room.devices.length} {t("devicesUnit") || "ta qurilma"}
                       </span>
+                      {room.brokenCount > 0 && (
+                        <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300">
+                          {room.brokenCount} {t("conditionBroken") || "Yaroqsiz"}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -199,6 +204,7 @@ export default function RoomsViewClient({
                               <th className="px-4 py-3">{t("deviceCategory") || "Kategoriya"}</th>
                               <th className="px-4 py-3">{t("deviceName") || "Nomi"}</th>
                               <th className="px-4 py-3">{t("deviceModel") || "Modeli"}</th>
+                              <th className="px-4 py-3">{t("deviceCondition") || "Holati"}</th>
                               <th className="px-4 py-3">{t("inventoryCode") || "Inventar / Seriya"}</th>
                               <th className="px-4 py-3">{t("specifications") || "Xarakteristika"}</th>
                             </tr>
@@ -220,6 +226,24 @@ export default function RoomsViewClient({
                                 </td>
                                 <td className="px-4 py-3 text-slate-600 dark:text-slate-400">
                                   {device.model}
+                                </td>
+                                <td className="px-4 py-3">
+                                  {device.condition === "BROKEN" ? (
+                                    <div>
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300">
+                                        {t("conditionBroken") || "Yaroqsiz"}
+                                      </span>
+                                      {device.statusNote && (
+                                        <p className="text-[11px] text-red-600 dark:text-red-400 mt-0.5">
+                                          {device.statusNote}
+                                        </p>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                                      {t("conditionWorking") || "Yaroqli"}
+                                    </span>
+                                  )}
                                 </td>
                                 <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                                   {device.inventoryCode || device.serialNumber || "-"}

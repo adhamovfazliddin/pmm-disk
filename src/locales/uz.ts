@@ -240,5 +240,8 @@ export const uz = {
   deviceModel: "Modeli",
   inventoryCode: "Inventar / Seriya",
   specifications: "Xarakteristika",
+  deviceCondition: "Holati",
+  conditionWorking: "Yaroqli",
+  conditionBroken: "Yaroqsiz",
   roomPassport: "Pasport",
 };
