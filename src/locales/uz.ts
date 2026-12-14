@@ -167,7 +167,7 @@ export const uz = {
 
   // New Material
   addMaterialTitle: "Yangi material qo'shish",
-  addMaterialDesc: "O'zingiz yaratgan uslubiy qullanma yoki qo'llanmalarni platformaga yuklang. Sizning materialingiz Admin tomonidan tasdiqlangandan so'ng, sizning katalogingizda paydo bo'ladi.",
+  addMaterialDesc: "O'zingiz yaratgan uslubiy qo'llanma va materiallarni platformaga yuklang. Sizning materialingiz Admin tomonidan tasdiqlangandan so'ng, sizning katalogingizda paydo bo'ladi.",
   materialName: "Material nomi *",
   materialNamePlaceholder: "Masalan: 1-mavzu Taqdimoti",
   driveLink: "Google Drive Havolasi *",
@@ -244,4 +244,84 @@ export const uz = {
   conditionWorking: "Yaroqli",
   conditionBroken: "Yaroqsiz",
   roomPassport: "Pasport",
+
+  // Login page extra texts & accessibility
+  loginHeroTitle: "Kelajak bunyodkorlari uchun zamonaviy o'qituvchi platformasi!",
+  loginHeroDesc: "Andijon viloyati pedagogik mahorat markazining yagona raqamli platformasi. Dars ishlanmalari, videodarslar va metodik tavsiyalarni o'z ichiga olgan ilg'or ta'lim tizimi.",
+  loginSubtitle: "Tizimga kirish uchun ma'lumotlaringizni kiriting",
+  showPassword: "Parolni ko'rsatish",
+  hidePassword: "Parolni yashirish",
+  toggleTheme: "Mavzuni almashtirish",
+
+  // Formats
+  formatVideo: "Video",
+  formatPresentation: "Taqdimot",
+  formatDocument: "Hujjat",
+  formatArchive: "Arxiv",
+  formatFolder: "Jild",
+
+  // Dashboard catalog, table & resources tab
+  colCategoryDept: "Turkum / Kafedra",
+  colActions: "Amallar",
+  noMaterialsHint: "Tizimda ushbu qidiruv bo'yicha materiallar topilmadi. Boshqa kalit so'z yoki formatni tanlab ko'ring.",
+  watchVideo: "Videoni ko'rish",
+  watchOnYouTube: "YouTube'da ko'rish",
+  openOnYouTube: "YouTube'da ochish",
+  visitWebsite: "Veb-saytga o'tish",
+  goToSite: "Saytga o'tish",
+  noResourcesSearchHint: "Qidiruv so'rovingiz bo'yicha hech qanday resurs topilmadi yoki hali resurslar qo'shilmagan. Boshqa kalit so'z bilan qidirib ko'ring.",
+  videoEmbedUnavailable: "Video formatini bu yerda ko'rsatib bo'lmaydi",
+  gridView: "Katakcha ko'rinishi",
+  tableView: "Jadval ko'rinishi",
+  bookmarkToggle: "Saqlash / Olib tashlash",
+  shareCopyLink: "Ulashish (Nusxa olish)",
+  copiedLink: "Nusxa olindi",
+
+  // My Materials empty state & labels
+  noMyMaterialsTitle: "Siz hali material yuklamagansiz",
+  noMyMaterialsDesc: "O'quvchilar va boshqa ustozlar bilan o'z bilimingizni ulashing! \"Material qo'shish\" orqali birinchi faylingizni yuklang.",
+  addFirstMaterialBtn: "+ Material qo'shish",
+  rejectionReasonLabel: "Rad etish sababi",
+
+  // My Resources extra keys
+  addBtn: "Qo'shish",
+  resourcesCountUnit: "ta resurs",
+  noResourcesFound: "Resurs topilmadi",
+  noResourcesHint: "Yangi resurs qo'shish uchun yuqoridagi tugmani bosing",
+  resourceUpdated: "Resurs yangilandi",
+  resourceAdded: "Resurs qo'shildi",
+  confirmDeleteResource: "Bu resursni o'chirmoqchimisiz?",
+  resourceTitlePlaceholder: "Masalan: Matematika darslari to'plami",
+  resourceCategoryPlaceholder: "Masalan: Matematika, Fizika...",
+  resourceDescPlaceholder: "Qisqacha tavsif...",
+
+  // Contact page full i18n
+  systemAdminsTitle: "Tizim Ma'murlari",
+  systemAdminSingle: "Tizim Ma'muri",
+  systemAdminRoleDesc: "Texnik yordam va tizim bilan bog'liq masalalar bo'yicha mas'ul xodim",
+  notEntered: "Kiritilmagan",
+  noContactInfoTitle: "Bog'lanish ma'lumotlari yo'q",
+  noContactInfoDesc: "Hozircha tizim ma'murlari tomonidan aloqa ma'lumotlari kiritilmagan.",
+  whenToContactTitle: "Qachon bog'lanish mumkin?",
+  contactReason1: "Tizimga kirishda xatolik yuz bersa (parol yo'qolishi va hk)",
+  contactReason2: "Materiallarni yuklash yoki ko'rishda texnik muammo chiqsa",
+  contactReason3: "Google Drive ulanishida xatolik bo'lsa",
+  contactReason4: "Tizim ishlashi bo'yicha takliflar bo'lsa",
+
+  // Sidebar roles & accessibility
+  roleSuperAdmin: "Bosh Administrator",
+  roleDepartmentHead: "Kafedra mudiri",
+  roleTeacher: "O'qituvchi",
+  openMenu: "Menyuni ochish",
+  navMine: "Mening",
+
+  // Teacher dashboard extra UX & Drive errors
+  listView: "Ro'yxat ko'rinishi",
+  retry: "Qayta urinish",
+  driveInvalidFolder: "Noto'g'ri Google Drive jild havolasi",
+  driveEmptyFolder: "Bu jildda hech qanday fayl topilmadi yoki jild ochiq emas.",
+  driveForbidden: "Google Drive jildiga kirish taqiqlangan. Jild «Barcha uchun ochiq» holatda ekanligini tekshiring.",
+  driveNotFound: "Google Drive jildi topilmadi. Jild havolasi to'g'ri ekanligini tekshiring.",
+  driveNetworkError: "Google Drive bilan bog'lanishda tarmoq xatoligi yuz berdi. Internet ulanishini tekshirib, qayta urinib ko'ring.",
+  driveApiError: "Google Drive fayllarini yuklashda xatolik yuz berdi.",
 };

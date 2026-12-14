@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Search, FileText, Video, Presentation, FileArchive, File, ExternalLink, Calendar, Download, LayoutGrid, List, Table, Star, BookOpen, Eye, Folder, PlayCircle, Globe, Share2, Building, GraduationCap, Users, Plus, Edit2, Trash2, X, Loader2, QrCode } from "lucide-react";
+import { Search, FileText, Video, Presentation, FileArchive, File, ExternalLink, Calendar, Download, LayoutGrid, List, Table, Star, BookOpen, Eye, Folder, PlayCircle, Globe, Share2, Building, GraduationCap, Users, Plus, Edit2, Trash2, X, Loader2, QrCode, RefreshCw } from "lucide-react";
 import { extractDriveFolderId, getDriveDownloadUrl } from "@/lib/drive";
 
 import { useLanguage } from "@/lib/i18n";
 import { recordMaterialActivity, recordDriveActivity, getDriveStats } from "@/app/actions/analytics";
-import { fetchDriveFiles, DriveFile } from "@/app/actions/drive";
+import { fetchDriveFiles, DriveFile, DriveErrorCode } from "@/app/actions/drive";
 import MaterialPreviewModal from "@/components/MaterialPreviewModal";
 import QRCodeModal from "@/components/QRCodeModal";
 import Pagination from "@/components/ui/Pagination";
@@ -24,6 +24,7 @@ const FORMAT_ICONS = {
 };
 
 const FormatBadge = ({ format }: { format: string }) => {
+  const { t } = useLanguage();
   const colors: Record<string, string> = {
     PDF: "bg-red-50 text-red-600 border-red-200/60 dark:bg-red-500/10 dark:text-red-400 dark:border-red-500/20",
     Document: "bg-blue-50 text-blue-600 border-blue-200/60 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/20",
@@ -32,8 +33,15 @@ const FormatBadge = ({ format }: { format: string }) => {
     Archive: "bg-indigo-50 text-indigo-600 border-indigo-200/60 dark:bg-indigo-500/10 dark:text-indigo-400 dark:border-indigo-500/20",
     Folder: "bg-slate-100 text-slate-600 border-slate-200/60 dark:bg-slate-500/10 dark:text-slate-400 dark:border-slate-500/20",
   };
+  const labels: Record<string, string> = {
+    Video: t('formatVideo'),
+    Presentation: t('formatPresentation'),
+    Document: t('formatDocument'),
+    Archive: t('formatArchive'),
+    Folder: t('formatFolder'),
+  };
   const colorClass = colors[format] || "bg-slate-50 text-slate-600 border-slate-200/60 dark:bg-slate-500/10 dark:text-slate-400 dark:border-slate-500/20";
-  return <span className={`inline-flex px-2.5 py-1 text-xs font-semibold rounded-md border ${colorClass}`}>{format}</span>;
+  return <span className={`inline-flex px-2.5 py-1 text-xs font-semibold rounded-md border ${colorClass}`}>{labels[format] || format}</span>;
 };
 
 interface Material {
@@ -72,6 +80,32 @@ export function getYouTubeEmbedUrl(url: string): string | null {
   return null;
 }
 
+const RU_ACADEMIC_TITLES: Record<string, string> = {
+  "katta o'qituvchi": "Старший преподаватель",
+  "o'qituvchi": "Преподаватель",
+  "dotsent": "Доцент",
+  "professor": "Профессор",
+  "assistent": "Ассистент",
+  "stajyor-o'qituvchi": "Преподаватель-стажёр",
+  "stajyor o'qituvchi": "Преподаватель-стажёр",
+  "kafedra mudiri": "Зав. кафедрой",
+  "kafedra dotsenti": "Доцент кафедры",
+  "kafedra professori": "Профессор кафедры",
+  "metodist": "Методист",
+};
+
+function translateAcademicTitle(title: string, language: "UZ" | "RU"): string {
+  if (language !== "RU") return title;
+  const normalized = title
+    .trim()
+    .toLowerCase()
+    .replace(/[‘’`ʻʼ]/g, "'")
+    .replace(/\s+/g, " ");
+  return RU_ACADEMIC_TITLES[normalized] || title;
+}
+
+type DriveUiError = DriveErrorCode | "EMPTY" | null;
+
 export default function DashboardClient({ 
   initialMaterials, 
   sessionName,
@@ -95,11 +129,11 @@ export default function DashboardClient({
   personalStats?: { materials: number, views: number, downloads: number },
   initialPersonalResources?: any[]
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [formatFilter, setFormatFilter] = useState("ALL");
   const [selectedMaterial, setSelectedMaterial] = useState<Material | null>(null);
-    const [qrMaterial, setQrMaterial] = useState<any | null>(null);
+  const [qrMaterial, setQrMaterial] = useState<any | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "table">("table");
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(initialBookmarks || []);
@@ -107,7 +141,8 @@ export default function DashboardClient({
   const [activeTab, setActiveTab] = useState<"drive" | "platform" | "resources">(driveFolderId ? "drive" : "platform");
   const [driveFiles, setDriveFiles] = useState<DriveFile[]>([]);
   const [isLoadingDrive, setIsLoadingDrive] = useState(false);
-  const [driveError, setDriveError] = useState("");
+  const [driveErrorCode, setDriveErrorCode] = useState<DriveUiError>(null);
+  const [driveReloadKey, setDriveReloadKey] = useState(0);
   const [driveStats, setDriveStats] = useState({ views: 0, downloads: 0 });
 
   // Active tab bo'yicha statistika
@@ -145,30 +180,37 @@ export default function DashboardClient({
       const loadDriveFiles = async () => {
         setDriveFiles([]);
         setIsLoadingDrive(true);
-        setDriveError("");
+        setDriveErrorCode(null);
         try {
           const folderId = extractDriveFolderId(driveFolderId);
           if (!folderId) {
-            setDriveError("Noto'g'ri Google Drive jild havolasi");
+            setDriveErrorCode("INVALID_FOLDER");
             return;
           }
-          const files = await fetchDriveFiles(folderId);
+          const result = await fetchDriveFiles(folderId);
           if (!cancelled) {
+            if (result.errorCode) {
+              setDriveErrorCode(result.errorCode);
+              return;
+            }
+            const files = result.files || [];
             setDriveFiles(files);
             if (files.length === 0) {
-              setDriveError("Bu jildda hech qanday fayl topilmadi yoki jild ochiq emas.");
+              setDriveErrorCode("EMPTY");
             } else {
-              // Get actual stats from DB for these drive files
-              const fileIds = files.map(f => f.id);
-              const stats = await getDriveStats(fileIds);
-              setDriveStats(stats);
+              try {
+                const fileIds = files.map(f => f.id);
+                const stats = await getDriveStats(fileIds);
+                if (!cancelled) setDriveStats(stats);
+              } catch (statsErr) {
+                console.error("Failed to fetch drive stats:", statsErr);
+              }
             }
           }
         } catch (error) {
           console.error(error);
           if (!cancelled) {
-            const message = error instanceof Error ? error.message : "Fayllarni yuklashda xatolik yuz berdi.";
-            setDriveError(message);
+            setDriveErrorCode("NETWORK");
           }
         } finally {
           if (!cancelled) {
@@ -179,7 +221,21 @@ export default function DashboardClient({
       loadDriveFiles();
       return () => { cancelled = true; };
     }
-  }, [driveFolderId, activeTab]);
+  }, [driveFolderId, activeTab, driveReloadKey]);
+
+  const driveErrorMessage = driveErrorCode
+    ? driveErrorCode === "INVALID_FOLDER"
+      ? t("driveInvalidFolder")
+      : driveErrorCode === "EMPTY"
+        ? t("driveEmptyFolder")
+        : driveErrorCode === "FORBIDDEN"
+          ? t("driveForbidden")
+          : driveErrorCode === "NOT_FOUND"
+            ? t("driveNotFound")
+            : driveErrorCode === "NETWORK"
+              ? t("driveNetworkError")
+              : t("driveApiError")
+    : "";
 
   useEffect(() => {
     try {
@@ -287,40 +343,53 @@ export default function DashboardClient({
   return (
     <div className="space-y-6">
       {/* Top Header Section */}
-      <div className="bg-white dark:bg-[#111827]/90 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800/80 p-6 md:p-8 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-8">
+      <div className="bg-white dark:bg-[#111827]/90 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800/80 p-6 md:p-8 flex flex-col 2xl:flex-row justify-between items-start 2xl:items-center gap-6 2xl:gap-8">
         
         {/* Left side: Profile */}
-        <div className="flex-1 flex flex-col w-full">
-           <div className="flex items-center gap-4">
-              <div className="p-3 bg-blue-100/50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-xl">
+        <div className="flex-1 flex flex-col w-full min-w-0">
+           <div className="flex items-start sm:items-center gap-4">
+              <div className="p-3 bg-blue-100/70 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-xl shrink-0">
                  {role === "TEACHER" ? <GraduationCap className="w-8 h-8" /> : <Building className="w-8 h-8" />}
               </div>
-              <div>
-                 <h1 className="text-xl md:text-2xl font-bold text-blue-950 dark:text-white transition-colors">
+              <div className="min-w-0 flex-1">
+                 <h1 className="text-xl md:text-2xl font-bold text-blue-950 dark:text-white leading-tight">
                    {role === "TEACHER" ? (t('teacherDashboardTitle') || "O'qituvchi Boshqaruv Paneli") : (t('departmentDashboardTitle') || "Kafedra Boshqaruv Paneli")}
                  </h1>
-                 <div className="mt-2 flex flex-wrap items-center gap-2 sm:gap-3">
-                   {role === "TEACHER" && departmentName && (
-                     <span className="text-slate-600 dark:text-slate-300 font-medium flex items-center gap-2">
-                       {departmentName} 
-                       <span className="text-slate-300 dark:text-slate-600">|</span>
-                     </span>
-                   )}
-                   <span className="text-blue-700 dark:text-blue-400 font-semibold">{sessionName}</span>
-                   {description && <span className="text-sm text-slate-500 dark:text-slate-400 border-l border-slate-300 dark:border-slate-700 pl-3">{description}</span>}
-                 </div>
+                 <p className="mt-1.5 text-base font-semibold text-blue-700 dark:text-blue-400 break-words">
+                   {sessionName}
+                 </p>
+                 {((role === "TEACHER" && departmentName) ||
+                   (description &&
+                     description.trim().toLowerCase() !== sessionName.trim().toLowerCase() &&
+                     (!departmentName || description.trim().toLowerCase() !== departmentName.trim().toLowerCase()))) && (
+                   <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                     {role === "TEACHER" && departmentName && (
+                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700/80">
+                         <Building className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                         {departmentName}
+                       </span>
+                     )}
+                     {description &&
+                       description.trim().toLowerCase() !== sessionName.trim().toLowerCase() &&
+                       (!departmentName || description.trim().toLowerCase() !== departmentName.trim().toLowerCase()) && (
+                         <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/60">
+                           {translateAcademicTitle(description, language)}
+                         </span>
+                       )}
+                   </div>
+                 )}
               </div>
            </div>
            
            {driveFolderId && (
-             <div className="mt-6 flex">
+             <div className="mt-5 flex">
                 <a 
                   href={getFullDriveUrl(driveFolderId)}
                   target="_blank" 
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 bg-white text-slate-700 hover:bg-slate-50 dark:bg-slate-800/50 dark:hover:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700 px-5 py-2.5 rounded-xl transition-all shadow-sm font-semibold text-sm w-full sm:w-auto"
+                  className="inline-flex items-center justify-center gap-2 bg-white text-slate-700 hover:bg-slate-50 dark:bg-slate-800/70 dark:hover:bg-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 px-5 py-2.5 rounded-xl transition-colors shadow-sm font-semibold text-sm w-full sm:w-auto"
                 >
-                  <svg className="w-4 h-4" viewBox="0 0 87.3 78" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 87.3 78" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M6.6 66.85l3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3L27.5 53H0c0 1.55.4 3.1 1.2 4.5l5.4 9.35z" fill="#0066DA"/>
                     <path d="M43.65 25L29.9 1.2C28.55.4 27 0 25.45 0c-1.55 0-3.1.4-4.5 1.2L6.6 26.55 27.5 53l16.15-28z" fill="#00AC47"/>
                     <path d="M73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5H60.1L73.55 76.8z" fill="#EA4335"/>
@@ -334,37 +403,37 @@ export default function DashboardClient({
            )}
         </div>
 
-        {/* Right side: Stats */}
+        {/* Right / Bottom side: Stats */}
         {displayStats && (
-          <div className="xl:w-auto w-full">
-            <h3 className="font-bold text-slate-800 dark:text-white text-sm mb-4 border-b border-slate-100 dark:border-slate-800 pb-2 xl:hidden">{t('personalStats')}</h3>
+          <div className="2xl:w-auto w-full pt-4 border-t border-slate-100 dark:border-slate-800 2xl:pt-0 2xl:border-t-0">
+            <h3 className="font-bold text-slate-800 dark:text-slate-200 text-xs uppercase tracking-wider mb-3 2xl:hidden">{t('personalStats')}</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-100 dark:border-slate-700/50 xl:w-[150px]">
+              <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-100 dark:border-slate-700/60 2xl:min-w-[172px]">
                 <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
                   <BookOpen className="w-5 h-5" />
                 </div>
-                <div>
-                  <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t('statMaterial')}</p>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">{t('statMaterial')}</p>
                   <p className="text-2xl font-black text-slate-900 dark:text-white leading-none mt-1">{displayStats.materials}</p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-100 dark:border-slate-700/50 xl:w-[150px]">
+              <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-100 dark:border-slate-700/60 2xl:min-w-[172px]">
                 <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
                   <Eye className="w-5 h-5" />
                 </div>
-                <div>
-                  <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t('statViews')}</p>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">{t('statViews')}</p>
                   <p className="text-2xl font-black text-slate-900 dark:text-white leading-none mt-1">{displayStats.views}</p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-100 dark:border-slate-700/50 xl:w-[150px]">
+              <div className="flex items-center gap-3 bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-100 dark:border-slate-700/60 2xl:min-w-[172px]">
                 <div className="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-500/20 flex items-center justify-center text-purple-600 dark:text-purple-400 shrink-0">
                   <Download className="w-5 h-5" />
                 </div>
-                <div>
-                  <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t('statDownloads')}</p>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">{t('statDownloads')}</p>
                   <p className="text-2xl font-black text-slate-900 dark:text-white leading-none mt-1">{displayStats.downloads}</p>
                 </div>
               </div>
@@ -374,14 +443,14 @@ export default function DashboardClient({
       </div>
 
       {/* Tab Switcher */}
-      <div className="flex flex-wrap gap-2 bg-slate-100/50 dark:bg-[#1E293B]/60 p-1 rounded-xl w-fit border border-slate-200/50 dark:border-slate-700/50 shadow-sm">
+      <div className="flex flex-wrap gap-1.5 bg-slate-100 dark:bg-slate-800/90 p-1.5 rounded-xl w-fit border border-slate-200/80 dark:border-slate-700/80 shadow-sm">
         {driveFolderId && (
           <button
             onClick={() => setActiveTab("drive")}
-            className={`flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
               activeTab === "drive"
-                ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm"
-                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700/50"
+                ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-700/60"
             }`}
           >
             📁 {role === "TEACHER" ? (t('teacherDriveFolder') || "O'qituvchi Drive Jildi") : (t('tabDriveFolder') || "Kafedra Drive Jildi")}
@@ -389,20 +458,20 @@ export default function DashboardClient({
         )}
         <button
           onClick={() => setActiveTab("platform")}
-          className={`flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
             activeTab === "platform"
-              ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700/50"
+              ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm"
+              : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-700/60"
           }`}
         >
           📚 {t('tabPlatformMaterials') || "Platforma Materiallari"}
         </button>
         <button
           onClick={() => setActiveTab("resources")}
-          className={`flex items-center gap-2 px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
             activeTab === "resources"
-              ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm"
-              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700/50"
+              ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm"
+              : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-700/60"
           }`}
         >
           🎓 {t('tabUsefulResources') || "Foydali Resurslar"}
@@ -412,51 +481,57 @@ export default function DashboardClient({
       {activeTab === "resources" && (
         <div className="space-y-6">
           {/* Header & Quick Filter Toolbar */}
-          <div className="flex flex-col md:flex-row gap-4 bg-white/90 dark:bg-[#111827]/90 backdrop-blur-md p-4 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800/80 transition-colors">
+          <div className="flex flex-col md:flex-row gap-4 bg-white/90 dark:bg-[#111827]/90 backdrop-blur-md p-4 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800/80">
             <div className="flex items-center justify-between md:w-auto md:pr-4 md:border-r border-slate-200 dark:border-slate-800">
               <h2 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                 <BookOpen className="w-5 h-5 text-blue-500" /> {t('tabUsefulResources') || "Foydali Resurslar"}
               </h2>
-              <span className="ml-3 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 py-0.5 px-2.5 rounded-full text-xs font-semibold">
+              <span className="ml-3 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-300 py-0.5 px-2.5 rounded-full text-xs font-semibold">
                 {filteredLocalResources.length}
               </span>
             </div>
             
-            <div className="flex-1 flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center w-full">
+            <div className="flex-1 flex flex-col sm:flex-row gap-4 justify-between items-stretch sm:items-center w-full">
               <div className="relative flex-1 w-full max-w-md">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                 <input
                   type="text"
                   placeholder={t('search')}
                   value={resourceSearch}
                   onChange={(e) => setResourceSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-slate-300 dark:border-slate-700/60 bg-slate-50/50 dark:bg-[#1E293B]/60 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-colors"
+                  className="w-full pl-10 pr-4 py-2 border border-slate-300 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#1E293B]/80 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
                 />
               </div>
 
               <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
-                <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-[#1E293B]/60 rounded-xl border border-slate-200/60 dark:border-slate-700/60">
-                  {[{id: "ALL", label: "Barchasi"}, {id: "video", label: "🎬 Video Darslar"}, {id: "link", label: "🌐 Foydali Linklar"}].map(tab => (
+                <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200/60 dark:border-slate-700/80 flex-wrap">
+                  {[{id: "ALL", label: t('all')}, {id: "video", label: "🎬 " + t('videoLessons')}, {id: "link", label: "🌐 " + t('usefulLinks')}].map(tab => (
                     <button
                       key={tab.id}
                       onClick={() => setResourceFilter(tab.id)}
-                      className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-all whitespace-nowrap ${resourceFilter === tab.id ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700/50'}`}
+                      className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors whitespace-nowrap ${resourceFilter === tab.id ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-700/50'}`}
                     >
                       {tab.label}
                     </button>
                   ))}
                 </div>
 
-                <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#1E293B]/60 p-1 rounded-lg border border-slate-200 dark:border-slate-700/60 shrink-0">
+                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-lg border border-slate-200 dark:border-slate-700/80 shrink-0">
                   <button
+                    type="button"
                     onClick={() => setResourceViewMode('grid')}
-                    className={`p-1.5 rounded-md transition-colors ${resourceViewMode === 'grid' ? 'bg-white dark:bg-slate-600 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
+                    title={t('gridView')}
+                    aria-label={t('gridView')}
+                    className={`p-1.5 rounded-md transition-colors ${resourceViewMode === 'grid' ? 'bg-white dark:bg-slate-600 shadow-sm text-blue-600 dark:text-blue-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-300 dark:hover:text-white'}`}
                   >
                     <LayoutGrid className="w-4 h-4" />
                   </button>
                   <button
+                    type="button"
                     onClick={() => setResourceViewMode('list')}
-                    className={`p-1.5 rounded-md transition-colors ${resourceViewMode === 'list' ? 'bg-white dark:bg-slate-600 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
+                    title={t('listView')}
+                    aria-label={t('listView')}
+                    className={`p-1.5 rounded-md transition-colors ${resourceViewMode === 'list' ? 'bg-white dark:bg-slate-600 shadow-sm text-blue-600 dark:text-blue-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-300 dark:hover:text-white'}`}
                   >
                     <List className="w-4 h-4" />
                   </button>
@@ -466,13 +541,13 @@ export default function DashboardClient({
           </div>
 
           {filteredLocalResources.length === 0 ? (
-            <div className="py-20 flex flex-col items-center justify-center text-center bg-white/90 dark:bg-[#111827]/90 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-slate-800/80 transition-colors">
+            <div className="py-20 px-6 flex flex-col items-center justify-center text-center bg-white/90 dark:bg-[#111827]/90 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-slate-800/80 transition-colors">
               <div className="w-20 h-20 mb-5 rounded-full bg-slate-50 dark:bg-[#1E293B]/60 flex items-center justify-center border border-slate-100 dark:border-slate-700">
                 <Search className="w-10 h-10 text-slate-300 dark:text-slate-500" />
               </div>
-              <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Resurslar topilmadi</h3>
+              <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">{t('noResourcesFound')}</h3>
               <p className="text-gray-500 dark:text-gray-400 max-w-md">
-                Qidiruv so'rovingiz bo'yicha hech qanday resurs topilmadi yoki hali resurslar qo'shilmagan. Boshqa kalit so'z bilan qidirib ko'ring.
+                {t('noResourcesSearchHint')}
               </p>
             </div>
           ) : (
@@ -494,7 +569,7 @@ export default function DashboardClient({
                       ) : (
                         <div className="absolute inset-0 w-full h-full flex flex-col items-center justify-center bg-slate-800 text-slate-300 p-4">
                           <PlayCircle className="w-10 h-10 mb-2 opacity-50" />
-                          <span className="text-xs font-medium text-center mb-2">Video formatini bu yerda ko'rsatib bo'lmaydi</span>
+                          <span className="text-xs font-medium text-center mb-2">{t('videoEmbedUnavailable')}</span>
                         </div>
                       )
                     ) : (
@@ -520,7 +595,7 @@ export default function DashboardClient({
                           : 'bg-blue-500/90 text-white border-blue-400/50'
                       }`}>
                         {resource.type === 'video' ? <Video className="w-3 h-3" /> : <ExternalLink className="w-3 h-3" />}
-                        {resource.category || (resource.type === 'video' ? 'Video Dars' : 'Foydali Link')}
+                        {resource.category || (resource.type === 'video' ? t('videoLesson') : t('websiteLink'))}
                       </span>
                     </div>
                   </div>
@@ -544,7 +619,7 @@ export default function DashboardClient({
                             rel="noopener noreferrer"
                             className="w-full flex items-center justify-center gap-2 bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors"
                           >
-                            <Video className="w-4 h-4" /> YouTube'da ko'rish ↗
+                            <Video className="w-4 h-4" /> {t('watchOnYouTube')} ↗
                           </a>
                         ) : resource.type === 'video' ? (
                           <a 
@@ -553,7 +628,7 @@ export default function DashboardClient({
                             rel="noopener noreferrer"
                             className="w-full flex items-center justify-center gap-2 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors"
                           >
-                            YouTube'da ochish <ExternalLink className="w-4 h-4" />
+                            {t('openOnYouTube')} <ExternalLink className="w-4 h-4" />
                           </a>
                         ) : (
                           <a 
@@ -562,7 +637,7 @@ export default function DashboardClient({
                             rel="noopener noreferrer"
                             className="w-full flex items-center justify-center gap-2 bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors"
                           >
-                            Veb-saytga o'tish ↗
+                            {t('visitWebsite')} ↗
                           </a>
                         )}
                       </div>
@@ -579,7 +654,7 @@ export default function DashboardClient({
                             rel="noopener noreferrer"
                             className="w-full flex flex-col items-center justify-center gap-2 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 px-4 py-3 rounded-xl text-sm font-semibold transition-colors text-center"
                           >
-                            <PlayCircle className="w-5 h-5 text-red-500" /> Videoni ko'rish ▶
+                            <PlayCircle className="w-5 h-5 text-red-500" /> {t('watchVideo')} ▶
                           </a>
                         ) : (
                           <a 
@@ -588,7 +663,7 @@ export default function DashboardClient({
                             rel="noopener noreferrer"
                             className="w-full flex flex-col items-center justify-center gap-2 bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50 px-4 py-3 rounded-xl text-sm font-semibold transition-colors text-center"
                           >
-                            <ExternalLink className="w-5 h-5 text-blue-500" /> Saytga o'tish ↗
+                            <ExternalLink className="w-5 h-5 text-blue-500" /> {t('goToSite')} ↗
                           </a>
                         )}
                     </div>
@@ -606,87 +681,106 @@ export default function DashboardClient({
       {/* Platform Materials & Drive Materials (Unified UI) */}
       {activeTab !== "resources" && (
         <>
-          <div className="flex flex-col md:flex-row gap-4 bg-white/90 dark:bg-[#111827]/90 backdrop-blur-md p-4 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800/80 transition-colors">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-          <input
-            type="text"
-            placeholder={t('search')}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 border border-slate-300 dark:border-slate-700/60 bg-slate-50/50 dark:bg-[#1E293B]/60 text-slate-900 dark:text-white rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-colors"
-          />
-        </div>
-        <div className="flex flex-col sm:flex-row flex-wrap gap-4 items-start sm:items-center justify-between w-full md:w-auto">
-          <div className="flex flex-wrap gap-2 items-center">
-            <button
-              onClick={() => setShowBookmarksOnly(!showBookmarksOnly)}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors border flex items-center gap-1.5 ${
-                showBookmarksOnly
-                  ? 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-700/50'
-                  : 'bg-slate-50 dark:bg-[#1E293B]/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700/60 hover:bg-slate-100 dark:hover:bg-slate-700'
-              }`}
-            >
-              <Star className={`w-4 h-4 transition-transform ${showBookmarksOnly ? 'fill-current scale-110 text-amber-500' : ''}`} /> {t('filterFavorites') || "Tanlanganlar"}
-            </button>
-            <div className="w-px h-6 bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block"></div>
-            {[
-              { value: "ALL", label: t('allFormats') },
-              { value: "PDF", label: "PDF" },
-              { value: "Video", label: "Video" },
-              { value: "Presentation", label: "Presentation" },
-              { value: "Document", label: "Document" },
-              { value: "Archive", label: "Archive" },
-            ].map(fmt => (
-              <button
-                key={fmt.value}
-                onClick={() => setFormatFilter(fmt.value)}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors border ${formatFilter === fmt.value
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-slate-50 dark:bg-[#1E293B]/60 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700/60 hover:bg-slate-100 dark:hover:bg-slate-700'
-                  }`}
-              >
-                {fmt.label}
-              </button>
-            ))}
-          </div>
+          <div className="flex flex-col gap-3 bg-white/90 dark:bg-[#111827]/90 backdrop-blur-md p-4 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800/80">
+            {/* Row 1: Search input + Grid/Table toggle */}
+            <div className="flex items-center gap-3">
+              <div className="relative flex-1 min-w-0">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder={t('search')}
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-2.5 border border-slate-300 dark:border-slate-700/80 bg-slate-50/70 dark:bg-[#1E293B]/80 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                />
+              </div>
 
-          <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#1E293B]/60 p-1 rounded-lg border border-slate-200 dark:border-slate-700/60 shrink-0">
-            <button
-              onClick={() => handleViewModeChange('grid')}
-              title="Katakcha ko'rinishi / Сетка"
-              className={`p-1.5 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-white dark:bg-slate-600 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => handleViewModeChange('table')}
-              title="Jadval ko'rinishi / Таблица"
-              className={`p-1.5 rounded-md transition-colors ${viewMode === 'table' ? 'bg-white dark:bg-slate-600 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
-            >
-              <Table className="w-4 h-4" />
-            </button>
+              <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200 dark:border-slate-700/80 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleViewModeChange('grid')}
+                  title={t('gridView')}
+                  aria-label={t('gridView')}
+                  className={`p-2 rounded-lg transition-colors ${viewMode === 'grid' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-300 dark:hover:text-white'}`}
+                >
+                  <LayoutGrid className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleViewModeChange('table')}
+                  title={t('tableView')}
+                  aria-label={t('tableView')}
+                  className={`p-2 rounded-lg transition-colors ${viewMode === 'table' ? 'bg-white dark:bg-slate-700 shadow-sm text-blue-600 dark:text-blue-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-300 dark:hover:text-white'}`}
+                >
+                  <Table className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Row 2: Favorites + Format filter pills */}
+            <div className="flex flex-wrap gap-2 items-center pt-2 border-t border-slate-100 dark:border-slate-800/80">
+              <button
+                type="button"
+                onClick={() => setShowBookmarksOnly(!showBookmarksOnly)}
+                className={`px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors border flex items-center gap-1.5 ${
+                  showBookmarksOnly
+                    ? 'bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-700/60'
+                    : 'bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-200 border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-700'
+                }`}
+              >
+                <Star className={`w-4 h-4 transition-transform ${showBookmarksOnly ? 'fill-current scale-110 text-amber-500' : ''}`} /> {t('filterFavorites') || "Tanlanganlar"}
+              </button>
+              <div className="w-px h-6 bg-slate-200 dark:bg-slate-700 mx-1 hidden sm:block"></div>
+              {[
+                { value: "ALL", label: t('allFormats') },
+                { value: "PDF", label: "PDF" },
+                { value: "Video", label: t('formatVideo') },
+                { value: "Presentation", label: t('formatPresentation') },
+                { value: "Document", label: t('formatDocument') },
+                { value: "Archive", label: t('formatArchive') },
+              ].map(fmt => (
+                <button
+                  type="button"
+                  key={fmt.value}
+                  onClick={() => setFormatFilter(fmt.value)}
+                  className={`px-3.5 py-1.5 rounded-full text-sm font-medium transition-colors border ${formatFilter === fmt.value
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-200 border-slate-200 dark:border-slate-700/80 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}
+                >
+                  {fmt.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-      </div>
 
       {/* Materials */}
       {(activeTab === "drive" && isLoadingDrive) ? (
         <div className="pt-4">
           <GridSkeleton count={6} />
         </div>
-      ) : (activeTab === "drive" && driveError) ? (
-        <div className="py-20 flex flex-col items-center justify-center text-center bg-red-50 dark:bg-red-900/10 backdrop-blur-md rounded-2xl border border-red-200 dark:border-red-800/30">
-          <h3 className="text-lg font-semibold text-red-600 dark:text-red-400 mb-1">{driveError}</h3>
+      ) : (activeTab === "drive" && driveErrorCode) ? (
+        <div className="py-16 px-6 flex flex-col items-center justify-center text-center bg-red-50/90 dark:bg-red-950/30 backdrop-blur-md rounded-2xl border border-red-200 dark:border-red-800/50">
+          <p className="text-base sm:text-lg font-semibold text-red-700 dark:text-red-300 max-w-lg mb-4">
+            {driveErrorMessage}
+          </p>
+          <button
+            type="button"
+            onClick={() => setDriveReloadKey((k) => k + 1)}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold shadow-sm transition-colors"
+          >
+            <RefreshCw className="w-4 h-4" />
+            {t('retry')}
+          </button>
         </div>
       ) : displayMaterials.length === 0 ? (
-        <div className="py-20 flex flex-col items-center justify-center text-center bg-white/90 dark:bg-[#111827]/90 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-slate-800/80 transition-colors">
+        <div className="py-20 px-6 flex flex-col items-center justify-center text-center bg-white/90 dark:bg-[#111827]/90 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-slate-800/80 transition-colors">
           <div className="w-16 h-16 mb-4 rounded-full bg-slate-100 dark:bg-[#1E293B]/60 flex items-center justify-center">
             <Search className="w-8 h-8 text-slate-400" />
           </div>
           <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">{t('noMaterialsDashboard')}</h3>
           <p className="text-gray-500 dark:text-gray-400 max-w-sm">
-            Tizimda ushbu qidiruv bo'yicha materiallar topilmadi. Boshqa kalit so'z yoki formatni tanlab ko'ring.
+            {t('noMaterialsHint')}
           </p>
         </div>
       ) : viewMode === 'grid' ? (
@@ -728,7 +822,7 @@ export default function DashboardClient({
                   <button 
                     onClick={() => toggleBookmark(material.id)}
                     className="p-1.5 bg-white/90 dark:bg-black/60 backdrop-blur-md shadow-sm border border-black/5 dark:border-white/10 text-slate-500 hover:text-amber-500 rounded-lg transition-all"
-                    title="Saqlash / Olib tashlash"
+                    title={t('bookmarkToggle')}
                   >
                     <Star className={`w-4 h-4 transition-transform ${bookmarkedIds.includes(material.id) ? 'fill-amber-400 text-amber-500 scale-110' : ''}`} />
                   </button>
@@ -776,10 +870,10 @@ export default function DashboardClient({
                       onClick={() => {
                         const url = material.webViewLink || `https://drive.google.com/file/d/${material.driveFileId}/view`;
                         navigator.clipboard.writeText(url);
-                        toast.success("Nusxa olindi");
+                        toast.success(t('copiedLink'));
                       }}
                       className="flex-none flex items-center justify-center p-2 text-slate-500 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 dark:bg-slate-700/50 dark:hover:bg-blue-900/30 dark:hover:text-blue-400 rounded-md transition-colors"
-                      title="Ulashish (Nusxa olish)"
+                      title={t('shareCopyLink')}
                     >
                       <Share2 className="w-4 h-4" />
                     </button>
@@ -832,12 +926,14 @@ export default function DashboardClient({
             <table className="w-full text-left border-collapse min-w-[900px]">
               <thead>
                 <tr className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-200/80 dark:border-slate-700/50">
-                  <th className="p-4 font-semibold text-slate-600 dark:text-slate-300 w-12 text-center">№</th>
-                  <th className="p-4 font-semibold text-slate-600 dark:text-slate-300">Sarlavha (Fayl nomi)</th>
-                  <th className="p-4 font-semibold text-slate-600 dark:text-slate-300">Turkum / Kafedra</th>
-                  <th className="p-4 font-semibold text-slate-600 dark:text-slate-300">Format / Turi</th>
-                  <th className="p-4 font-semibold text-slate-600 dark:text-slate-300">Sana / Qo'shilgan vaqti</th>
-                  <th className="p-4 font-semibold text-slate-600 dark:text-slate-300 text-right">Amallar</th>
+                  <th className="p-4 font-semibold text-slate-600 dark:text-slate-300 w-12 text-center">{t('no') || "№"}</th>
+                  <th className="p-4 font-semibold text-slate-600 dark:text-slate-300">{t('titleFileName')}</th>
+                  {activeTab !== "drive" && (
+                    <th className="p-4 font-semibold text-slate-600 dark:text-slate-300">{t('colCategoryDept')}</th>
+                  )}
+                  <th className="p-4 font-semibold text-slate-600 dark:text-slate-300">{t('formatType')}</th>
+                  <th className="p-4 font-semibold text-slate-600 dark:text-slate-300">{t('dateAdded')}</th>
+                  <th className="p-4 font-semibold text-slate-600 dark:text-slate-300 text-right">{t('colActions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -896,11 +992,13 @@ export default function DashboardClient({
                         </a>
                       </div>
                     </td>
-                    <td className="p-4 align-middle">
-                      <span className="flex items-center gap-1.5 w-max px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-100 text-slate-700 dark:bg-[#1E293B]/60 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60">
-                        <BookOpen className="w-3.5 h-3.5" /> {material.subject}
-                      </span>
-                    </td>
+                    {activeTab !== "drive" && (
+                      <td className="p-4 align-middle">
+                        <span className="flex items-center gap-1.5 w-max px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-100 text-slate-700 dark:bg-[#1E293B]/60 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60">
+                          <BookOpen className="w-3.5 h-3.5" /> {material.subject}
+                        </span>
+                      </td>
+                    )}
                     <td className="p-4 align-middle">
                       <FormatBadge format={material.format} />
                     </td>
@@ -915,7 +1013,7 @@ export default function DashboardClient({
                         <button
                           onClick={() => toggleBookmark(material.id)}
                           className="p-2 text-slate-400 hover:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/30 rounded-xl transition-all"
-                          title="Saqlash / Olib tashlash"
+                          title={t('bookmarkToggle')}
                         >
                           <Star className={`w-4 h-4 transition-transform ${bookmarkedIds.includes(material.id) ? 'fill-amber-400 text-amber-500 scale-110' : ''}`} />
                         </button>
@@ -923,10 +1021,10 @@ export default function DashboardClient({
                           onClick={() => {
                             const url = material.webViewLink || `https://drive.google.com/file/d/${material.driveFileId}/view`;
                             navigator.clipboard.writeText(url);
-                            toast.success("Nusxa olindi");
+                            toast.success(t('copiedLink'));
                           }}
                           className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:text-blue-400 dark:hover:bg-blue-500/10 rounded-xl transition-all"
-                          title="Ulashish (Nusxa olish)"
+                          title={t('shareCopyLink')}
                         >
                           <Share2 className="w-4 h-4" />
                         </button>
@@ -987,7 +1085,7 @@ export default function DashboardClient({
       )}
       
       {/* Sahifalash tugmalari (Pagination) */}
-      {!isLoadingDrive && !driveError && displayMaterialsFull.length > itemsPerPage && (
+      {!isLoadingDrive && !driveErrorCode && displayMaterialsFull.length > itemsPerPage && (
         <Pagination 
           currentPage={currentPage}
           totalPages={totalPages}

@@ -46,7 +46,7 @@ export default function AppLayout({ children, role, email, name, department, pen
           />
         )}
         
-        <aside className={`fixed inset-y-0 left-0 z-[70] w-64 bg-gray-100 dark:bg-[#0D131F] border-r border-gray-200 shadow-2xl md:shadow-sm dark:border-slate-800/80 flex flex-col transition-transform duration-300 md:relative md:translate-x-0 print:hidden ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <aside className={`fixed inset-y-0 left-0 z-[70] w-64 bg-gray-100 dark:bg-[#0D131F] border-r border-gray-200 shadow-2xl md:shadow-sm dark:border-slate-800/80 flex flex-col transition-transform duration-200 will-change-transform md:relative md:translate-x-0 print:hidden ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="p-4 border-b border-dashed border-gray-300 dark:border-gray-700 flex items-center gap-3">
           <Image src="/logo.png" alt="ARCPE Logo" width={40} height={40} className="rounded-md object-contain" />
           <span className="font-bold text-gray-800 dark:text-gray-100 text-sm leading-tight">{t('title')}</span>
@@ -188,8 +188,8 @@ export default function AppLayout({ children, role, email, name, department, pen
               <button
                 onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
                 className="p-1.5 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors mr-1"
-                title="Toggle Theme"
-                aria-label="Toggle Theme"
+                title={t('toggleTheme')}
+                aria-label={t('toggleTheme')}
               >
                 {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
@@ -210,10 +210,21 @@ export default function AppLayout({ children, role, email, name, department, pen
               <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate" title={name || email || ""}>
                 {name || email || "Foydalanuvchi"}
               </p>
-              <p className={`text-[11px] font-medium truncate mt-0.5 ${role === 'SUPERADMIN' ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400'}`}>
-                {role === 'SUPERADMIN' 
-                  ? (language === 'RU' ? 'Супер Администратор' : 'Bosh Administrator')
-                  : (department || (language === 'RU' ? 'Член кафедры / Учитель' : "Kafedra a'zosi / O'qituvchi"))
+              <p
+                className={`text-[11px] font-medium truncate mt-0.5 ${role === 'SUPERADMIN' ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400'}`}
+                title={
+                  role === 'SUPERADMIN'
+                    ? t('roleSuperAdmin')
+                    : role === 'DEPARTMENT'
+                      ? t('roleDepartmentHead')
+                      : (department || t('roleTeacher'))
+                }
+              >
+                {role === 'SUPERADMIN'
+                  ? t('roleSuperAdmin')
+                  : role === 'DEPARTMENT'
+                    ? t('roleDepartmentHead')
+                    : (department || t('roleTeacher'))
                 }
               </p>
             </div>
@@ -234,7 +245,7 @@ export default function AppLayout({ children, role, email, name, department, pen
              <button 
                onClick={() => setIsMobileMenuOpen(true)}
                className="p-1 -ml-2 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
-               aria-label="Menyuni ochish"
+               aria-label={t('openMenu')}
              >
                <Menu className="w-6 h-6" />
              </button>
@@ -261,7 +272,8 @@ export default function AppLayout({ children, role, email, name, department, pen
                   <button
                     onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
                     className="p-1 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 transition-colors mx-0.5"
-                    aria-label="Toggle Theme"
+                    title={t('toggleTheme')}
+                    aria-label={t('toggleTheme')}
                   >
                     {resolvedTheme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
                   </button>

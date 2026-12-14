@@ -34,8 +34,12 @@ export default function NewMaterialClient() {
     try {
       const res = await createMaterial({ title, description, format, driveUrl });
       if (res.error) {
-        if (res.details) {
-          setFieldErrors(res.details);
+        if ("fieldErrors" in res && res.fieldErrors) {
+          const normalizedErrors: Record<string, string[]> = {};
+          for (const [k, v] of Object.entries(res.fieldErrors)) {
+            if (Array.isArray(v)) normalizedErrors[k] = v;
+          }
+          setFieldErrors(normalizedErrors);
           toast.error(t('fillFieldsCorrectly') || "Iltimos, maydonlarni to'g'ri to'ldiring");
         } else {
           toast.error(res.error);
@@ -58,7 +62,7 @@ export default function NewMaterialClient() {
           {t('addMaterialTitle') || "Yangi material qo'shish"}
         </h1>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-          {t('addMaterialDesc') || "O'zingiz yaratgan uslubiy qullanma yoki qo'llanmalarni platformaga yuklang. Sizning materialingiz Admin tomonidan tasdiqlangandan so'ng, sizning katalogingizda paydo bo'ladi."}
+          {t('addMaterialDesc') || "O'zingiz yaratgan uslubiy qo'llanma va materiallarni platformaga yuklang. Sizning materialingiz Admin tomonidan tasdiqlangandan so'ng, sizning katalogingizda paydo bo'ladi."}
         </p>
       </div>
 
@@ -104,7 +108,7 @@ export default function NewMaterialClient() {
                 placeholder="https://drive.google.com/file/d/.../view"
               />
             </div>
-            <p className="text-[11px] text-slate-500 mt-2 ml-1 flex items-center gap-1.5 bg-blue-50/50 dark:bg-blue-500/5 text-blue-600 dark:text-blue-400 p-2 rounded-lg border border-blue-100 dark:border-blue-900/30 w-fit" dangerouslySetInnerHTML={{ __html: t('filePermissionHelp') || 'Faylga ruxsat "Hammaga ko\'rishga ruxsat berish" qilib sozlanganligiga ishonch hosil qiling.' }}>
+            <p className="text-xs mt-2 ml-1 flex items-center gap-1.5 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 px-3 py-2 rounded-lg border border-blue-200 dark:border-blue-800/60 w-fit" dangerouslySetInnerHTML={{ __html: t('filePermissionHelp') || 'Faylga ruxsat "Hammaga ko\'rishga ruxsat berish" qilib sozlanganligiga ishonch hosil qiling.' }}>
             </p>
             {fieldErrors.driveUrl && <p className="text-xs text-red-500 mt-1.5 ml-1">{fieldErrors.driveUrl[0]}</p>}
           </div>

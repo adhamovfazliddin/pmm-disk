@@ -246,4 +246,84 @@ export const ru = {
   conditionWorking: "Исправно",
   conditionBroken: "Неисправно",
   roomPassport: "Паспорт",
+
+  // Login page extra texts & accessibility
+  loginHeroTitle: "Современная цифровая платформа для педагогов — создателей будущего!",
+  loginHeroDesc: "Единая цифровая платформа Андижанского областного центра педагогического мастерства. Современная образовательная система с разработками уроков, видеоуроками и методическими рекомендациями.",
+  loginSubtitle: "Введите свои данные для входа в систему",
+  showPassword: "Показать пароль",
+  hidePassword: "Скрыть пароль",
+  toggleTheme: "Переключить тему",
+
+  // Formats
+  formatVideo: "Видео",
+  formatPresentation: "Презентация",
+  formatDocument: "Документ",
+  formatArchive: "Архив",
+  formatFolder: "Папка",
+
+  // Dashboard catalog, table & resources tab
+  colCategoryDept: "Раздел / Кафедра",
+  colActions: "Действия",
+  noMaterialsHint: "По вашему запросу материалы не найдены. Попробуйте другое ключевое слово или формат.",
+  watchVideo: "Смотреть видео",
+  watchOnYouTube: "Смотреть на YouTube",
+  openOnYouTube: "Открыть на YouTube",
+  visitWebsite: "Перейти на сайт",
+  goToSite: "На сайт",
+  noResourcesSearchHint: "По вашему запросу ресурсы не найдены или ещё не добавлены. Попробуйте другое ключевое слово.",
+  videoEmbedUnavailable: "Этот формат видео нельзя воспроизвести здесь",
+  gridView: "Сетка",
+  tableView: "Таблица",
+  bookmarkToggle: "В избранное / Убрать",
+  shareCopyLink: "Поделиться (Скопировать ссылку)",
+  copiedLink: "Ссылка скопирована",
+
+  // My Materials empty state & labels
+  noMyMaterialsTitle: "Вы ещё не загрузили материалы",
+  noMyMaterialsDesc: "Поделитесь своими знаниями с коллегами и учениками! Загрузите свой первый файл через «Добавить материал».",
+  addFirstMaterialBtn: "+ Добавить материал",
+  rejectionReasonLabel: "Причина отклонения",
+
+  // My Resources extra keys
+  addBtn: "Добавить",
+  resourcesCountUnit: "ресурсов",
+  noResourcesFound: "Ресурсы не найдены",
+  noResourcesHint: "Нажмите кнопку выше, чтобы добавить новый ресурс",
+  resourceUpdated: "Ресурс обновлён",
+  resourceAdded: "Ресурс добавлен",
+  confirmDeleteResource: "Вы уверены, что хотите удалить этот ресурс?",
+  resourceTitlePlaceholder: "Например: Уроки математики",
+  resourceCategoryPlaceholder: "Например: Математика, Физика...",
+  resourceDescPlaceholder: "Краткое описание...",
+
+  // Contact page full i18n
+  systemAdminsTitle: "Системные администраторы",
+  systemAdminSingle: "Системный администратор",
+  systemAdminRoleDesc: "Ответственный сотрудник по технической поддержке и вопросам работы системы",
+  notEntered: "Не указано",
+  noContactInfoTitle: "Контактные данные отсутствуют",
+  noContactInfoDesc: "Системные администраторы пока не указали контактные данные.",
+  whenToContactTitle: "Когда можно обратиться?",
+  contactReason1: "При возникновении ошибок входа в систему (утеря пароля и т.д.)",
+  contactReason2: "При технических проблемах с загрузкой или просмотром материалов",
+  contactReason3: "При ошибках подключения к Google Drive",
+  contactReason4: "Если есть предложения по улучшению работы системы",
+
+  // Sidebar roles & accessibility
+  roleSuperAdmin: "Супер Администратор",
+  roleDepartmentHead: "Зав. кафедрой",
+  roleTeacher: "Преподаватель",
+  openMenu: "Открыть меню",
+  navMine: "Мои",
+
+  // Teacher dashboard extra UX & Drive errors
+  listView: "Список",
+  retry: "Повторить",
+  driveInvalidFolder: "Неверная ссылка на папку Google Drive",
+  driveEmptyFolder: "В этой папке файлы не найдены или доступ к папке ограничен.",
+  driveForbidden: "Доступ к папке Google Drive запрещён. Убедитесь, что открыт доступ по ссылке.",
+  driveNotFound: "Папка Google Drive не найдена. Проверьте правильность ссылки.",
+  driveNetworkError: "Ошибка сети при подключении к Google Drive. Проверьте подключение и попробуйте снова.",
+  driveApiError: "Не удалось загрузить файлы из Google Drive.",
 };

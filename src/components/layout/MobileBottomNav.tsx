@@ -2,25 +2,32 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Users, FileText, Settings, Grid, Building, Library, PlusSquare } from "lucide-react";
+import { LayoutDashboard, Users, FileText, Settings, Grid, Library, PlusSquare, type LucideIcon } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
+
+interface BottomNavLink {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+  badge?: number;
+}
 
 export default function MobileBottomNav({ role, pendingCount = 0 }: { role: string, pendingCount?: number }) {
   const pathname = usePathname();
   const { t } = useLanguage();
 
-  const superAdminLinks = [
+  const superAdminLinks: BottomNavLink[] = [
     { href: "/admin", icon: LayoutDashboard, label: t("dashboard") },
     { href: "/admin/teachers", icon: Users, label: t("teachers") },
     { href: "/admin/materials", icon: FileText, label: t("materials") },
-    { href: "/admin/materials/pending", icon: FileText, label: "Kutilayotganlar", badge: pendingCount },
+    { href: "/admin/materials/pending", icon: FileText, label: t("pending"), badge: pendingCount },
     { href: "/admin/settings", icon: Settings, label: t("settings") },
   ];
 
-  const teacherLinks = [
+  const teacherLinks: BottomNavLink[] = [
     { href: "/dashboard", icon: Grid, label: t("catalog") },
-    { href: "/dashboard/materials/new", icon: PlusSquare, label: "Qo'shish" },
-    { href: "/dashboard/my-materials", icon: Library, label: "Mening" },
+    { href: "/dashboard/materials/new", icon: PlusSquare, label: t("addBtn") },
+    { href: "/dashboard/my-materials", icon: Library, label: t("navMine") },
     { href: "/dashboard/contact", icon: Users, label: t("contactTitle") },
   ];
 

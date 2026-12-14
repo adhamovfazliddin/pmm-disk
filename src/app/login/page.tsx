@@ -70,10 +70,10 @@ export default function LoginPage() {
 
         <div className="relative z-10 max-w-lg mt-auto mb-16">
           <h2 className="text-2xl sm:text-3xl font-bold leading-snug mb-6 drop-shadow-md">
-            Kelajak bunyodkorlari uchun zamonaviy o'qituvchi platformasi!
+            {t('loginHeroTitle')}
           </h2>
           <p className="text-lg text-blue-100/90 mb-10 leading-relaxed font-medium">
-            Andijon viloyati pedagogik mahorat markazining yagona raqamli platformasi. Dars ishlanmalari, videodarslar va metodik tavsiyalarni o'z ichiga olgan ilg'or ta'lim tizimi.
+            {t('loginHeroDesc')}
           </p>
 
           <div className="bg-white/10 backdrop-blur-md border border-white/20 shadow-xl p-6 rounded-2xl transition-all text-white">
@@ -115,50 +115,57 @@ export default function LoginPage() {
       </div>
 
       {/* Right Authentication Area */}
-      <div className="relative flex flex-col justify-center items-center p-6 sm:p-12">
+      <div className="relative flex flex-col items-center p-5 sm:p-8 lg:p-12 lg:pt-20 lg:justify-center min-h-screen">
         {/* Background ambient spot for mobile/desktop right side */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[120%] max-w-3xl bg-blue-500/5 dark:bg-blue-500/10 blur-3xl -z-10 rounded-full pointer-events-none"></div>
 
-        {/* Top Controls */}
-        <div className="absolute top-6 right-6 flex items-center gap-3 z-20">
+        {/* Top Controls — normal flow on <1024px so it never overlaps the login card */}
+        <div className="w-full flex justify-end mb-5 lg:mb-0 lg:w-auto lg:absolute lg:top-6 lg:right-6 items-center gap-3 z-20">
           <div className="flex items-center gap-1 backdrop-blur-md bg-white/70 dark:bg-slate-900/70 p-1.5 rounded-xl shadow-sm border border-slate-200/80 dark:border-slate-800/80">
             <button 
               type="button"
               onClick={() => setLanguage("UZ")} 
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${language === 'UZ' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${language === 'UZ' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
             >
               UZ
             </button>
             <button 
               type="button"
               onClick={() => setLanguage("RU")} 
-              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${language === 'RU' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+              className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${language === 'RU' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
             >
               RU
             </button>
           </div>
           
-          {mounted && (
+          {mounted ? (
             <button
               type="button"
               onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-              className="p-2.5 rounded-xl backdrop-blur-md bg-white/70 dark:bg-slate-900/70 shadow-sm border border-slate-200/80 dark:border-slate-800/80 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
-              title="Toggle theme"
+              className="p-2.5 rounded-xl backdrop-blur-md bg-white/70 dark:bg-slate-900/70 shadow-sm border border-slate-200/80 dark:border-slate-800/80 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+              title={t('toggleTheme')}
+              aria-label={t('toggleTheme')}
             >
               {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
+          ) : (
+            <div className="w-[38px] h-[38px]" aria-hidden="true" />
           )}
         </div>
 
         {/* Glassmorphism Auth Card */}
+        <div className="w-full flex-1 lg:flex-none flex items-center justify-center">
         <div className="w-full max-w-[440px] backdrop-blur-xl bg-white/85 dark:bg-slate-900/85 border border-slate-200/80 dark:border-slate-800/80 shadow-2xl shadow-gray-300/60 dark:shadow-black/50 rounded-3xl p-8 sm:p-10 relative z-10 overflow-hidden">
           {/* Subtle top gradient line */}
           <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500"></div>
           
-          <div className="lg:hidden flex justify-center mb-8">
-            <div className="bg-white dark:bg-[#1E293B]/60 p-2.5 rounded-2xl shadow-md border border-slate-100 dark:border-slate-700/60">
-              <Image src="/logo.png" alt="Logo" width={64} height={64} className="rounded-xl object-contain" />
+          <div className="lg:hidden flex flex-col items-center text-center gap-3 mb-7">
+            <div className="bg-white p-2 rounded-full shadow-md border border-slate-200/80 w-20 h-20 flex items-center justify-center">
+              <Image src="/logo.png" alt="Logo" width={64} height={64} className="w-full h-full object-contain" />
             </div>
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-100 leading-snug max-w-xs">
+              {t('centerName')}
+            </p>
           </div>
           
           <div className="text-center mb-8">
@@ -166,7 +173,7 @@ export default function LoginPage() {
               {t('signInTitle')}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">
-              Tizimga kirish uchun ma'lumotlaringizni kiriting
+              {t('loginSubtitle')}
             </p>
           </div>
 
@@ -211,7 +218,9 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors focus:outline-none rounded-r-xl"
+                  aria-label={showPassword ? t('hidePassword') : t('showPassword')}
+                  title={showPassword ? t('hidePassword') : t('showPassword')}
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors focus:outline-none rounded-r-xl cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
@@ -264,6 +273,7 @@ export default function LoginPage() {
               </button>
             </div>
           </form>
+        </div>
         </div>
 
       </div>

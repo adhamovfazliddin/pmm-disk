@@ -11,59 +11,60 @@ export interface DriveFile {
   thumbnailLink?: string;
 }
 
-export async function fetchDriveFiles(folderId: string): Promise<DriveFile[]> {
+export type DriveErrorCode =
+  | "NO_KEY"
+  | "INVALID_FOLDER"
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "NETWORK"
+  | "API_ERROR";
+
+export interface DriveFilesResult {
+  files: DriveFile[];
+  errorCode?: DriveErrorCode;
+  status?: number;
+}
+
+export async function fetchDriveFiles(folderId: string): Promise<DriveFilesResult> {
   const apiKey = process.env.GOOGLE_DRIVE_API_KEY;
-  
+
   if (!apiKey) {
     console.warn("GOOGLE_DRIVE_API_KEY is not set. Cannot fetch folder contents from Google Drive API.");
-    return [];
+    return { files: [], errorCode: "NO_KEY" };
   }
 
   if (!folderId || folderId.trim().length < 10) {
     console.warn("Invalid or missing folder ID:", folderId);
-    return [];
+    return { files: [], errorCode: "INVALID_FOLDER" };
   }
-  
+
   try {
-    // We only select the fields we need to keep the payload small
     const fields = "files(id, name, mimeType, modifiedTime, webViewLink, webContentLink, iconLink, thumbnailLink)";
     const query = `'${folderId}' in parents and trashed = false`;
-    
-    if (process.env.NODE_ENV === "development") {
-      console.log(`[Drive API] Query: ${query}`);
-    }
-    
     const url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=${encodeURIComponent(fields)}&key=${apiKey}`;
-    
-    console.log(`[Drive API] Endpoint URL being called: ${url.replace(apiKey, "HIDDEN_API_KEY")}`);
-    
-    const response = await fetch(url, { cache: 'no-store' }); // Disable cache to prevent stale empty responses
-    
-    console.log(`[Drive API] Response Status: ${response.status} ${response.statusText}`);
-    
+
+    const response = await fetch(url, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(12000),
+    });
+
     if (!response.ok) {
-      const errorText = await response.text();
-      console.log(`[Drive API] Raw error body:`, errorText);
+      const errorText = await response.text().catch(() => "");
       console.error(`Google Drive API Error (${response.status}):`, errorText);
-      
+
       if (response.status === 403) {
-        throw new Error("Google Drive jildiga kirish taqiqlangan. Jild «Barcha uchun ochiq» holatda ekanligini tekshiring.");
+        return { files: [], errorCode: "FORBIDDEN", status: 403 };
       }
       if (response.status === 404) {
-        throw new Error("Google Drive jildi topilmadi. Jild havolasi to'g'ri ekanligini tekshiring.");
+        return { files: [], errorCode: "NOT_FOUND", status: 404 };
       }
-      throw new Error(`Google Drive API xatoligi (${response.status})`);
+      return { files: [], errorCode: "API_ERROR", status: response.status };
     }
-    
+
     const data = await response.json();
-    console.log(`[Drive API] Parsed ${data.files?.length || 0} files from response`);
-    return data.files || [];
+    return { files: Array.isArray(data.files) ? data.files : [] };
   } catch (error) {
-    // Re-throw known user-facing errors
-    if (error instanceof Error && !error.message.startsWith("Error fetching")) {
-      throw error;
-    }
-    console.error("Error fetching drive files:", error);
-    throw new Error("Google Drive bilan bog'lanishda xatolik yuz berdi.");
+    console.error("Error fetching drive files:", error instanceof Error ? error.message : error);
+    return { files: [], errorCode: "NETWORK" };
   }
 }
