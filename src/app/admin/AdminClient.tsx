@@ -11,7 +11,7 @@ function SubjectBarChart({ data, t }: { data: any[], t: any }) {
     <div className="bg-white/80 dark:bg-[#111827]/90 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 rounded-3xl p-6 shadow-sm flex flex-col h-full">
       <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-6">{t('subjectDistribution') || "Kafedralar / Fanlar bo'yicha materiallar"}</h3>
       <div className="flex-1 space-y-4">
-        {(!data || data.length === 0) && <p className="text-sm text-gray-500">Ma'lumot topilmadi</p>}
+        {(!data || data.length === 0) && <p className="text-sm text-gray-500 dark:text-slate-400">{t('noDataFound')}</p>}
         {data?.map((item, idx) => {
           const percentage = (item.count / max) * 100;
           return (
@@ -51,7 +51,7 @@ function FormatDistributionChart({ data, t }: { data: any[], t: any }) {
     <div className="bg-white/80 dark:bg-[#111827]/90 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 rounded-3xl p-6 shadow-sm flex flex-col h-full">
       <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-6">{t('formatDistribution') || "Formatlar taqsimoti"}</h3>
       <div className="flex-1 space-y-6">
-        {(!data || data.length === 0) && <p className="text-sm text-gray-500">Ma'lumot topilmadi</p>}
+        {(!data || data.length === 0) && <p className="text-sm text-gray-500 dark:text-slate-400">{t('noDataFound')}</p>}
         {data?.map((item, idx) => {
           const percentage = (item.count / total) * 100;
           const colorClass = FORMAT_COLORS[item.name.toUpperCase()] || "from-emerald-500 to-emerald-600";
@@ -111,15 +111,15 @@ export default function AdminClient({
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white transition-colors">{t('adminDashboard')}</h1>
-        <div className="flex items-center gap-3">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('adminDashboard')}</h1>
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           <Link href="/admin/resources" className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl transition-all shadow-sm shadow-emerald-500/20">
             <BookOpen className="w-4 h-4" /> {t('resources')}
           </Link>
           <Link href="/admin/materials" className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl transition-all shadow-sm shadow-blue-500/20">
             {t('addMaterial')}
           </Link>
-          <Link href="/admin/teachers" className="inline-flex items-center gap-2 px-4 py-2 bg-white dark:bg-[#1E293B]/60 border border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-sm font-medium rounded-xl transition-all shadow-sm">
+          <Link href="/admin/departments" className="inline-flex items-center gap-2 px-4 py-2 bg-white dark:bg-[#1E293B]/60 border border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-sm font-medium rounded-xl transition-all shadow-sm">
             {t('addDepartment')}
           </Link>
         </div>
@@ -201,7 +201,13 @@ export default function AdminClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {recentMaterials.map((m: any) => (
+                {recentMaterials.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                      {t('noRecentMaterials')}
+                    </td>
+                  </tr>
+                ) : recentMaterials.map((m: any) => (
                   <tr key={m.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
@@ -213,7 +219,7 @@ export default function AdminClient({
                     </td>
                     <td className="px-6 py-4">
                       <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-800 dark:bg-[#1E293B]/60 dark:text-slate-300 border border-slate-200 dark:border-slate-700/60">
-                        {m.format}
+                        {m.format === "Video" ? t('formatVideo') : m.format === "Presentation" ? t('formatPresentation') : m.format === "Document" ? t('formatDocument') : m.format === "Archive" ? t('formatArchive') : m.format}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">
@@ -235,25 +241,25 @@ export default function AdminClient({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
-                          title="Ko'rish"
+                          title={t('preview')}
                         >
                           <Eye className="w-4 h-4" />
                         </a>
                         <Link 
                           href="/admin/materials"
                           className="p-2 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 rounded-lg transition-colors"
-                          title="Tahrirlash"
+                          title={t('edit')}
                         >
                           <Pencil className="w-4 h-4" />
                         </Link>
                         <button 
                           onClick={() => {
-                            if (confirm("Rostdan ham o'chirmoqchimisiz? O'chirish amalini Materiallar bo'limidan bajaring.")) {
+                            if (confirm(t('deleteFromMaterialsConfirm'))) {
                               window.location.href = "/admin/materials";
                             }
                           }}
                           className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
-                          title="O'chirish"
+                          title={t('delete')}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -282,6 +288,9 @@ export default function AdminClient({
 
             <div className="backdrop-blur-md bg-white/90 dark:bg-[#111827]/90 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800/80 p-6 transition-colors">
               <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-6">{t('topMaterials')}</h3>
+              {(!analytics.topMaterials || analytics.topMaterials.length === 0) ? (
+                <p className="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">{t('noTopMaterials')}</p>
+              ) : (
               <div className="space-y-4">
                 {analytics.topMaterials.map((m: any, idx: number) => (
                   <div key={m.id} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-[#1E293B]/60 rounded-lg border border-slate-100 dark:border-slate-700/50">
@@ -305,6 +314,7 @@ export default function AdminClient({
                   </div>
                 ))}
               </div>
+              )}
             </div>
           </div>
 
@@ -316,23 +326,29 @@ export default function AdminClient({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50/50 dark:bg-slate-800/30 border-b border-slate-200/80 dark:border-slate-700/50">
-                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">O'qituvchi</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">Email</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">Faollik</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('colTeacher')}</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider">{t('emailField')}</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">{t('colActivity')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                  {analytics.topTeachers.map((t: any) => (
-                    <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
+                  {(!analytics.topTeachers || analytics.topTeachers.length === 0) ? (
+                    <tr>
+                      <td colSpan={3} className="px-6 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                        {t('noActiveTeachers')}
+                      </td>
+                    </tr>
+                  ) : analytics.topTeachers.map((teacher: any) => (
+                    <tr key={teacher.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
                       <td className="px-6 py-4">
-                        <div className="text-sm font-medium text-slate-900 dark:text-slate-100">{t.name}</div>
+                        <div className="text-sm font-medium text-slate-900 dark:text-slate-100">{teacher.name}</div>
                       </td>
                       <td className="px-6 py-4">
-                        <div className="text-sm text-slate-500 dark:text-slate-400">{t.email}</div>
+                        <div className="text-sm text-slate-500 dark:text-slate-400">{teacher.email}</div>
                       </td>
                       <td className="px-6 py-4 text-right">
                         <div className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">
-                          {t.activityCount} harakat
+                          {teacher.activityCount} {t('actionsUnit')}
                         </div>
                       </td>
                     </tr>

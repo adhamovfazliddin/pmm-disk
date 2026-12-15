@@ -1215,43 +1215,43 @@ export default function InventoryClient({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-          <Package className="w-6 h-6 text-blue-600" /> Inventarizatsiya
+          <Package className="w-6 h-6 text-blue-600" /> {t('inventory')}
         </h1>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button 
             onClick={() => setIsImportModalOpen(true)}
             className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl transition-all shadow-sm shadow-indigo-500/20"
           >
-            <Upload className="w-4 h-4" /> Import (CSV)
+            <Upload className="w-4 h-4" /> {t('invImportCsv')}
           </button>
           <button 
             onClick={exportToCSV}
             className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl transition-all shadow-sm shadow-emerald-500/20"
           >
-            <Download className="w-4 h-4" /> CSV orqali yuklab olish
+            <Download className="w-4 h-4" /> {t('invExportCsv')}
           </button>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex overflow-x-auto space-x-1 bg-white/50 dark:bg-slate-900/50 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+      <div className="flex flex-wrap gap-1 bg-white/50 dark:bg-slate-900/50 p-1.5 rounded-xl border border-slate-200 dark:border-slate-800">
         {[
-          { id: "overview", label: "Umumiy", icon: Package },
-          { id: "buildings", label: "Binolar", icon: Building },
-          { id: "rooms", label: "Xonalar", icon: DoorOpen },
-          { id: "devices", label: "Qurilmalar", icon: Laptop },
-          { id: "categories", label: "Kategoriyalar", icon: Settings },
+          { id: "overview", label: t('invTabOverview'), icon: Package },
+          { id: "buildings", label: t('invTabBuildings'), icon: Building },
+          { id: "rooms", label: t('invTabRooms'), icon: DoorOpen },
+          { id: "devices", label: t('invTabDevices'), icon: Laptop },
+          { id: "categories", label: t('invTabCategories'), icon: Settings },
         ].map(tab => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id as Tab)}
-            className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors ${
+            className={`flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-lg whitespace-nowrap transition-colors ${
               activeTab === tab.id 
                 ? "bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm" 
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/50"
             }`}
           >
-            <tab.icon className="w-4 h-4" />
+            <tab.icon className="w-4 h-4 shrink-0" />
             {tab.label}
           </button>
         ))}
@@ -1260,42 +1260,42 @@ export default function InventoryClient({
       {/* Overview Tab */}
       {activeTab === "overview" && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
-            <div className="bg-white dark:bg-[#111827] rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 shrink-0">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+            <div className="bg-white dark:bg-[#111827] rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 shrink-0">
                 <Building className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-medium text-slate-500 truncate">Jami Binolar</p>
-                <p className="text-2xl font-bold text-slate-900 dark:text-white">{buildings.length}</p>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-snug">{t('invTotalBuildings')}</p>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white leading-tight mt-0.5">{buildings.length}</p>
               </div>
             </div>
 
-            <div className="bg-white dark:bg-[#111827] rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-amber-600 shrink-0">
+            <div className="bg-white dark:bg-[#111827] rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center text-amber-600 shrink-0">
                 <DoorOpen className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-medium text-slate-500 truncate">Jami Xonalar</p>
-                <p className="text-2xl font-bold text-slate-900 dark:text-white">{rooms.length}</p>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-snug">{t('invTotalRooms')}</p>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white leading-tight mt-0.5">{rooms.length}</p>
               </div>
             </div>
 
             <button
               type="button"
               onClick={() => setOverviewConditionFilter("ALL")}
-              className={`text-left bg-white dark:bg-[#111827] rounded-2xl p-5 border shadow-sm flex items-center gap-3.5 transition-all cursor-pointer ${
+              className={`text-left bg-white dark:bg-[#111827] rounded-2xl p-4 border shadow-sm flex items-center gap-3 transition-all cursor-pointer ${
                 overviewConditionFilter === "ALL"
                   ? "border-blue-500 ring-2 ring-blue-500/20"
                   : "border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700"
               }`}
             >
-              <div className="w-11 h-11 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 shrink-0">
                 <Laptop className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-medium text-slate-500 truncate">Jami Qurilmalar</p>
-                <p className="text-2xl font-bold text-slate-900 dark:text-white">{devices.length}</p>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-snug">{t('invTotalDevices')}</p>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white leading-tight mt-0.5">{devices.length}</p>
               </div>
             </button>
 
@@ -1306,20 +1306,20 @@ export default function InventoryClient({
                   overviewConditionFilter === "WORKING" ? "ALL" : "WORKING"
                 )
               }
-              className={`text-left bg-white dark:bg-[#111827] rounded-2xl p-5 border shadow-sm flex items-center gap-3.5 transition-all cursor-pointer ${
+              className={`text-left bg-white dark:bg-[#111827] rounded-2xl p-4 border shadow-sm flex items-center gap-3 transition-all cursor-pointer ${
                 overviewConditionFilter === "WORKING"
                   ? "border-emerald-500 ring-2 ring-emerald-500/25 bg-emerald-50/40 dark:bg-emerald-950/20"
                   : "border-slate-200 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-700"
               }`}
             >
-              <div className="w-11 h-11 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-600 shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400 truncate">
-                  Yaroqli texnikalar
+                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400 leading-snug">
+                  {t('invWorkingDevices')}
                 </p>
-                <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">
+                <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 leading-tight mt-0.5">
                   {workingDevicesCount}
                 </p>
               </div>
@@ -1332,46 +1332,46 @@ export default function InventoryClient({
                   overviewConditionFilter === "BROKEN" ? "ALL" : "BROKEN"
                 )
               }
-              className={`col-span-2 md:col-span-1 text-left bg-white dark:bg-[#111827] rounded-2xl p-5 border shadow-sm flex items-center gap-3.5 transition-all cursor-pointer ${
+              className={`col-span-2 sm:col-span-1 text-left bg-white dark:bg-[#111827] rounded-2xl p-4 border shadow-sm flex items-center gap-3 transition-all cursor-pointer ${
                 overviewConditionFilter === "BROKEN"
                   ? "border-red-500 ring-2 ring-red-500/25 bg-red-50/40 dark:bg-red-950/20"
                   : "border-slate-200 dark:border-slate-800 hover:border-red-400 dark:hover:border-red-700"
               }`}
             >
-              <div className="w-11 h-11 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-600 shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-600 shrink-0">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-medium text-red-700 dark:text-red-400 truncate">
-                  Yaroqsiz texnikalar
+                <p className="text-xs font-medium text-red-700 dark:text-red-400 leading-snug">
+                  {t('invBrokenDevices')}
                 </p>
-                <p className="text-2xl font-bold text-red-600 dark:text-red-400">
+                <p className="text-2xl font-bold text-red-600 dark:text-red-400 leading-tight mt-0.5">
                   {brokenDevicesCount}
                 </p>
               </div>
             </button>
           </div>
           
-          <div className="bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+          <div className="bg-white dark:bg-[#111827] rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
-                    Kategoriyalar bo&apos;yicha taqsimot
+                    {t('invCategoryDistribution')}
                   </h3>
                   {overviewConditionFilter === "WORKING" && (
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
-                      Faqat Yaroqli
+                      {t('invOnlyWorking')}
                     </span>
                   )}
                   {overviewConditionFilter === "BROKEN" && (
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
-                      Faqat Yaroqsiz
+                      {t('invOnlyBroken')}
                     </span>
                   )}
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Istalgan qurilma ustiga bosib, u qaysi xonalarda borligini ko&apos;rishingiz mumkin
+                  {t('invClickCategoryHint')}
                 </p>
               </div>
 
@@ -1382,7 +1382,7 @@ export default function InventoryClient({
                   type="text"
                   value={overviewSearchQuery}
                   onChange={(e) => setOverviewSearchQuery(e.target.value)}
-                  placeholder="Kategoriya qidirish..."
+                  placeholder={t('invSearchCategoryPlaceholder')}
                   className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-slate-50/70 dark:bg-slate-900/60 text-sm focus:bg-white dark:focus:bg-[#111827] focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                 />
                 {overviewSearchQuery && (
@@ -1390,7 +1390,8 @@ export default function InventoryClient({
                     type="button"
                     onClick={() => setOverviewSearchQuery("")}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                    title="Tozalash"
+                    title={t('clearAction')}
+                    aria-label={t('clearAction')}
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -1410,7 +1411,7 @@ export default function InventoryClient({
                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
                   }`}
                 >
-                  Barchasi (
+                  {t('all')} (
                   {overviewConditionFilter === "WORKING"
                     ? workingDevicesCount
                     : overviewConditionFilter === "BROKEN"
@@ -1444,17 +1445,12 @@ export default function InventoryClient({
               <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-blue-50/70 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/40 text-xs">
                 <span className="text-slate-700 dark:text-slate-300">
                   {overviewConditionFilter === "WORKING" && (
-                    <strong className="text-emerald-700 dark:text-emerald-400 mr-1">Yaroqli:</strong>
+                    <strong className="text-emerald-700 dark:text-emerald-400 mr-1.5">{t('conditionWorking')}:</strong>
                   )}
                   {overviewConditionFilter === "BROKEN" && (
-                    <strong className="text-red-600 dark:text-red-400 mr-1">Yaroqsiz:</strong>
+                    <strong className="text-red-600 dark:text-red-400 mr-1.5">{t('conditionBroken')}:</strong>
                   )}
-                  Topildi:{" "}
-                  <strong>{filteredOverviewCategories.length}</strong> ta kategoriya • Jami{" "}
-                  <strong className="text-blue-600 dark:text-blue-400">
-                    {filteredOverviewTotalDevices}
-                  </strong>{" "}
-                  ta qurilma
+                  {t('invFoundSummary', { cats: filteredOverviewCategories.length, devs: filteredOverviewTotalDevices })}
                 </span>
                 <button
                   type="button"
@@ -1465,7 +1461,7 @@ export default function InventoryClient({
                   }}
                   className="text-blue-600 dark:text-blue-400 hover:underline font-medium cursor-pointer"
                 >
-                  Filtrni tozalash
+                  {t('invClearFilter')}
                 </button>
               </div>
             )}
@@ -1474,8 +1470,8 @@ export default function InventoryClient({
             {filteredOverviewCategories.length === 0 ? (
               <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
                 {overviewConditionFilter === "BROKEN" && brokenDevicesCount === 0
-                  ? "Hozircha yaroqsiz qurilmalar mavjud emas."
-                  : "Filtr bo'yicha mos kategoriya topilmadi."}
+                  ? t('invNoBrokenDevices')
+                  : t('invNoMatchingCategory')}
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -1514,11 +1510,11 @@ export default function InventoryClient({
                       </span>
                       {overviewConditionFilter === "ALL" && brokenInCat > 0 && (
                         <span className="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
-                          {brokenInCat} yaroqsiz
+                          {t('invBrokenCountShort', { count: brokenInCat })}
                         </span>
                       )}
                       <span className="text-[11px] text-blue-600 dark:text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity mt-1 font-medium">
-                        Xonalarni ko&apos;rish →
+                        {t('invViewRoomsLink')}
                       </span>
                     </button>
                   );
@@ -1532,71 +1528,82 @@ export default function InventoryClient({
       {/* Buildings Tab */}
       {activeTab === "buildings" && (
         <div className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
-          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center bg-slate-50 dark:bg-slate-900/50">
-            <h2 className="font-semibold text-slate-800 dark:text-slate-200">Binolar ro'yxati</h2>
+          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center gap-3 bg-slate-50 dark:bg-slate-900/50">
+            <h2 className="font-semibold text-slate-800 dark:text-slate-200">{t('invBuildingsList')}</h2>
             <button 
               onClick={() => { setBuildingData({ id: "", name: "", address: "", description: "" }); setIsBuildingModalOpen(true); }}
-              className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+              className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors flex items-center gap-1.5 shrink-0"
             >
-              <Plus className="w-4 h-4" /> Bino qo'shish
+              <Plus className="w-4 h-4" /> {t('invAddBuilding')}
             </button>
           </div>
-          <table className="w-full text-left">
-            <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-xs uppercase font-semibold">
-              <tr>
-                <th className="px-6 py-3">Bino nomi</th>
-                <th className="px-6 py-3">Manzil</th>
-                <th className="px-6 py-3 text-center">Xonalar soni</th>
-                <th className="px-6 py-3 text-right">Amallar</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-              {buildings.map((b: any) => (
-                <tr key={b.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/20">
-                  <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-100">{b.name}</td>
-                  <td className="px-6 py-4 text-slate-500">{b.address || "-"}</td>
-                  <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-300">{b._count?.rooms || 0}</td>
-                  <td className="px-6 py-4 text-right space-x-2">
-                    <button onClick={() => { setBuildingData(b); setIsBuildingModalOpen(true); }} className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg">
-                      <Edit className="w-4 h-4" />
-                    </button>
-                    <button onClick={() => handleDeleteBuilding(b.id)} className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg">
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-xs uppercase font-semibold">
+                <tr>
+                  <th className="px-6 py-3">{t('invBuildingNameCol')}</th>
+                  <th className="px-6 py-3">{t('invAddressCol')}</th>
+                  <th className="px-6 py-3 text-center">{t('invRoomsCountCol')}</th>
+                  <th className="px-6 py-3 text-right">{t('actionsField')}</th>
                 </tr>
-              ))}
-              {buildings.length === 0 && (
-                <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-500">Hozircha binolar qo'shilmagan.</td></tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                {buildings.map((b: any) => (
+                  <tr key={b.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/20">
+                    <td className="px-6 py-4 font-medium text-slate-900 dark:text-slate-100">{b.name}</td>
+                    <td className="px-6 py-4 text-slate-500">{b.address || "-"}</td>
+                    <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-300">{b._count?.rooms || 0}</td>
+                    <td className="px-6 py-4 text-right space-x-2 whitespace-nowrap">
+                      <button onClick={() => { setBuildingData(b); setIsBuildingModalOpen(true); }} title={t('edit')} aria-label={t('edit')} className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg">
+                        <Edit className="w-4 h-4" />
+                      </button>
+                      <button onClick={() => handleDeleteBuilding(b.id)} title={t('delete')} aria-label={t('delete')} className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {buildings.length === 0 && (
+                  <tr><td colSpan={4} className="px-6 py-8 text-center text-slate-500">{t('invNoBuildings')}</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {/* Rooms Tab */}
       {activeTab === "rooms" && (
         <div className="space-y-5">
-          {/* Filter & Action Bar */}
-          <div className="bg-white dark:bg-[#111827] p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input 
-                type="text" 
-                placeholder="Xona nomi, mas'ul shaxs yoki bo'lim..."
-                className="w-full pl-9 pr-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                value={roomSearchQuery}
-                onChange={(e) => setRoomSearchQuery(e.target.value)}
-              />
+          {/* Filter & Action Bar (2 balanced rows so search is never cramped on 1280px) */}
+          <div className="bg-white dark:bg-[#111827] p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input 
+                  type="text" 
+                  placeholder={t('invSearchRoomsPlaceholder')}
+                  className="w-full pl-9 pr-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  value={roomSearchQuery}
+                  onChange={(e) => setRoomSearchQuery(e.target.value)}
+                />
+              </div>
+
+              <button 
+                onClick={() => { setRoomData({ id: "", name: "", floor: "", description: "", buildingId: "", responsiblePerson: "", department: "" }); setIsRoomModalOpen(true); }}
+                className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shadow-sm shrink-0"
+              >
+                <Plus className="w-4 h-4" /> {t('invAddRoom')}
+              </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <select
                 value={filterRoomBuilding}
                 onChange={(e) => setFilterRoomBuilding(e.target.value)}
-                className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
+                className="w-full py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
               >
-                <option value="ALL">Barcha binolar</option>
+                <option value="ALL">{t('invAllBuildings')}</option>
                 {buildings.map((b: any) => (
                   <option key={b.id} value={b.id}>{b.name}</option>
                 ))}
@@ -1605,52 +1612,46 @@ export default function InventoryClient({
               <select
                 value={filterRoomFloor}
                 onChange={(e) => setFilterRoomFloor(e.target.value)}
-                className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
+                className="w-full py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
               >
-                <option value="ALL">Barcha qavatlar</option>
+                <option value="ALL">{t('invAllFloors')}</option>
                 {availableFloors.map((floorNum: any) => (
-                  <option key={floorNum} value={String(floorNum)}>{floorNum}-qavat</option>
+                  <option key={floorNum} value={String(floorNum)}>{t('invFloorSuffix', { floor: floorNum })}</option>
                 ))}
               </select>
 
               <select
                 value={filterRoomDepartment}
                 onChange={(e) => setFilterRoomDepartment(e.target.value)}
-                className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
+                className="w-full py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
               >
-                <option value="ALL">Barcha kafedra va bo'limlar</option>
-                <option value="UNASSIGNED">Biriktirilmagan</option>
+                <option value="ALL">{t('invAllDepartments')}</option>
+                <option value="UNASSIGNED">{t('unassigned')}</option>
                 {allDepartmentOptions.map((dep, idx) => (
                   <option key={idx} value={dep}>{dep}</option>
                 ))}
               </select>
-
-              <button 
-                onClick={() => { setRoomData({ id: "", name: "", floor: "", description: "", buildingId: "", responsiblePerson: "", department: "" }); setIsRoomModalOpen(true); }}
-                className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ml-auto md:ml-0 shadow-sm"
-              >
-                <Plus className="w-4 h-4" /> Xona qo'shish
-              </button>
             </div>
           </div>
 
           {/* Room Groups (Bino & Qavat bo'yicha) */}
           {roomGroupsArray.length === 0 ? (
             <div className="bg-white dark:bg-[#111827] rounded-2xl p-12 text-center text-slate-500 border border-slate-200 dark:border-slate-800 shadow-sm">
-              Hozircha xonalar topilmadi.
+              {t('invNoRoomsFound')}
             </div>
           ) : (
             <div className="space-y-6">
               {roomGroupsArray.map((group) => (
                 <div key={group.key} className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
                   <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Building className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                       <span className="font-semibold text-slate-800 dark:text-slate-200 text-sm">
-                        {group.buildingName} {group.floor ? `— ${group.floor}-qavat` : "— Qavat ko'rsatilmagan"}
+                        {group.buildingName === "Binosiz" ? t('unassigned') : group.buildingName}{" "}
+                        {group.floor ? `— ${t('invFloorSuffix', { floor: group.floor })}` : `— ${t('invFloorNotSpecified')}`}
                       </span>
                       <span className="text-xs px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 font-medium text-slate-700 dark:text-slate-300">
-                        {group.rooms.length} ta xona
+                        {t('invRoomsCountBadge', { count: group.rooms.length })}
                       </span>
                     </div>
                   </div>
@@ -1659,11 +1660,11 @@ export default function InventoryClient({
                       <thead className="bg-slate-50/50 dark:bg-slate-800/30 text-slate-500 text-xs uppercase font-semibold">
                         <tr>
                           <th className="px-4 py-3 w-12 text-center">№</th>
-                          <th className="px-6 py-3">Xona nomi</th>
-                          <th className="px-6 py-3">Kafedra / Bo'lim</th>
-                          <th className="px-6 py-3">Mas'ul shaxs</th>
-                          <th className="px-6 py-3 text-center">Qurilmalar</th>
-                          <th className="px-6 py-3 text-right">Amallar</th>
+                          <th className="px-6 py-3">{t('invRoomNameCol')}</th>
+                          <th className="px-6 py-3">{t('invDeptDivisionCol')}</th>
+                          <th className="px-6 py-3">{t('responsiblePerson')}</th>
+                          <th className="px-6 py-3 text-center">{t('invTabDevices')}</th>
+                          <th className="px-6 py-3 text-right">{t('actionsField')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1681,7 +1682,7 @@ export default function InventoryClient({
                                   {r.department}
                                 </span>
                               ) : (
-                                <span className="text-slate-400 italic text-sm">Biriktirilmagan</span>
+                                <span className="text-slate-400 italic text-sm">{t('unassigned')}</span>
                               )}
                             </td>
                             <td className="px-6 py-4 text-slate-700 dark:text-slate-300">
@@ -1690,7 +1691,7 @@ export default function InventoryClient({
                                   {r.responsiblePerson}
                                 </span>
                               ) : (
-                                <span className="text-slate-400 italic text-sm">Biriktirilmagan</span>
+                                <span className="text-slate-400 italic text-sm">{t('unassigned')}</span>
                               )}
                             </td>
                             <td className="px-6 py-4 text-center font-bold text-slate-700 dark:text-slate-300">
@@ -1701,22 +1702,24 @@ export default function InventoryClient({
                                 href={`/admin/inventory/rooms/${r.id}/passport`}
                                 target="_blank"
                                 className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-900/20 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 rounded-lg transition-colors align-middle"
-                                title="Xona pasportini ko'rish va chop etish"
+                                title={t('invPassportTooltip')}
                               >
                                 <FileText className="w-3.5 h-3.5" />
-                                Pasport
+                                {t('roomPassport')}
                               </Link>
                               <button 
                                 onClick={() => { setRoomData({...r, floor: r.floor?.toString() || "", responsiblePerson: r.responsiblePerson || "", department: r.department || ""}); setIsRoomModalOpen(true); }} 
                                 className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors align-middle"
-                                title="Tahrirlash"
+                                title={t('edit')}
+                                aria-label={t('edit')}
                               >
                                 <Edit className="w-4 h-4" />
                               </button>
                               <button 
                                 onClick={() => handleDeleteRoom(r.id)} 
                                 className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors align-middle"
-                                title="O'chirish"
+                                title={t('delete')}
+                                aria-label={t('delete')}
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -1736,75 +1739,83 @@ export default function InventoryClient({
       {/* Devices Tab */}
       {activeTab === "devices" && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input 
-                type="text" 
-                placeholder="Nomi, modeli yoki seriya raqami bo'yicha qidirish..."
-                className="w-full pl-9 pr-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
+          {/* 2 balanced rows so search input is wide & readable on 1280px */}
+          <div className="bg-white dark:bg-[#111827] p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 space-y-3">
+            <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <input 
+                  type="text" 
+                  placeholder={t('invSearchDevicesPlaceholder')}
+                  className="w-full pl-9 pr-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                <button 
+                  onClick={() => { 
+                    setDeviceData({ id: "", name: "", model: "", serialNumber: "", inventoryCode: "", specifications: "", description: "", condition: "WORKING", statusNote: "", categoryId: "", roomId: "", quantity: 1 }); 
+                    setIsDeviceModalOpen(true); 
+                  }}
+                  className="flex-1 sm:flex-none px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
+                >
+                  <Plus className="w-4 h-4" /> {t('invAddDevice')}
+                </button>
+                <button 
+                  onClick={() => {
+                    setBulkBuildingId("");
+                    setBulkRoomId("");
+                    setBulkRows([emptyBulkRow()]);
+                    setIsBulkModalOpen(true);
+                  }}
+                  className="flex-1 sm:flex-none px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
+                >
+                  <Layers className="w-4 h-4" /> {t('invBulkAddByRoom')}
+                </button>
+              </div>
             </div>
-            <select 
-              className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none"
-              value={filterCategory}
-              onChange={(e) => setFilterCategory(e.target.value)}
-            >
-              <option value="ALL">Barcha kategoriyalar</option>
-              {categories.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            <select 
-              className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none"
-              value={filterBuilding}
-              onChange={(e) => setFilterBuilding(e.target.value)}
-            >
-              <option value="ALL">Barcha binolar</option>
-              {buildings.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-            <select 
-              className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none"
-              value={filterCondition}
-              onChange={(e) => setFilterCondition(e.target.value as "ALL" | "WORKING" | "BROKEN")}
-            >
-              <option value="ALL">Barcha holatlar</option>
-              <option value="WORKING">Yaroqli</option>
-              <option value="BROKEN">Yaroqsiz</option>
-            </select>
-            <button 
-              onClick={() => { 
-                setDeviceData({ id: "", name: "", model: "", serialNumber: "", inventoryCode: "", specifications: "", description: "", condition: "WORKING", statusNote: "", categoryId: "", roomId: "", quantity: 1 }); 
-                setIsDeviceModalOpen(true); 
-              }}
-              className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
-            >
-              <Plus className="w-4 h-4" /> Qurilma qo'shish
-            </button>
-            <button 
-              onClick={() => {
-                setBulkBuildingId("");
-                setBulkRoomId("");
-                setBulkRows([emptyBulkRow()]);
-                setIsBulkModalOpen(true);
-              }}
-              className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-medium hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
-            >
-              <Layers className="w-4 h-4" /> Xona bo'yicha qo'shish
-            </button>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <select 
+                className="w-full py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
+                value={filterCategory}
+                onChange={(e) => setFilterCategory(e.target.value)}
+              >
+                <option value="ALL">{t('invAllCategories')}</option>
+                {categories.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <select 
+                className="w-full py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
+                value={filterBuilding}
+                onChange={(e) => setFilterBuilding(e.target.value)}
+              >
+                <option value="ALL">{t('invAllBuildings')}</option>
+                {buildings.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+              <select 
+                className="w-full py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
+                value={filterCondition}
+                onChange={(e) => setFilterCondition(e.target.value as "ALL" | "WORKING" | "BROKEN")}
+              >
+                <option value="ALL">{t('invAllConditions')}</option>
+                <option value="WORKING">{t('conditionWorking')}</option>
+                <option value="BROKEN">{t('conditionBroken')}</option>
+              </select>
+            </div>
           </div>
 
           {selectedDeviceIds.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/50">
               <span className="text-xs font-semibold text-blue-800 dark:text-blue-200 mr-1">
-                Tanlangan: {selectedDeviceIds.length} ta
+                {t('invSelectedLabel', { count: selectedDeviceIds.length })}
               </span>
               <button 
                 onClick={handleBulkMarkWorking}
                 disabled={loading}
                 className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
-                <CheckCircle2 className="w-3.5 h-3.5" /> Yaroqli qilish
+                <CheckCircle2 className="w-3.5 h-3.5" /> {t('invMarkWorking')}
               </button>
               <button 
                 onClick={() => {
@@ -1814,33 +1825,33 @@ export default function InventoryClient({
                 disabled={loading}
                 className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
-                <AlertTriangle className="w-3.5 h-3.5" /> Yaroqsiz qilish
+                <AlertTriangle className="w-3.5 h-3.5" /> {t('invMarkBroken')}
               </button>
               <button 
                 onClick={() => setIsBulkMoveModalOpen(true)}
                 className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
-                Ko'chirish ({selectedDeviceIds.length})
+                {t('invMoveDevices', { count: selectedDeviceIds.length })}
               </button>
               <button 
                 onClick={handleBulkDelete}
                 disabled={loading}
                 className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-medium transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
-                <Trash2 className="w-3.5 h-3.5" /> {loading ? "O'chirilmoqda..." : `O'chirish (${selectedDeviceIds.length})`}
+                <Trash2 className="w-3.5 h-3.5" /> {loading ? t('deletingText') : t('invDeleteDevicesCount', { count: selectedDeviceIds.length })}
               </button>
               <button 
                 onClick={() => setSelectedDeviceIds([])}
                 className="px-3 py-1.5 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium transition-colors ml-auto cursor-pointer"
               >
-                Bekor qilish
+                {t('cancel')}
               </button>
             </div>
           )}
 
           {groupedArray.length === 0 ? (
             <div className="bg-white dark:bg-[#111827] rounded-2xl p-12 text-center text-slate-500 border border-slate-200 dark:border-slate-800 shadow-sm">
-              Hech narsa topilmadi.
+              {t('nothingFound')}
             </div>
           ) : (
             <div className="space-y-4">
@@ -1848,17 +1859,17 @@ export default function InventoryClient({
                 <div key={group.roomId} className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden transition-all duration-200">
                   <button
                     onClick={() => toggleGroup(group.roomId)}
-                    className="w-full flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors"
+                    className="w-full flex items-center justify-between gap-2 p-4 bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800/80 transition-colors"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       {isGroupExpanded(group.roomId) ? (
-                        <ChevronDown className="w-5 h-5 text-blue-500" />
+                        <ChevronDown className="w-5 h-5 text-blue-500 shrink-0" />
                       ) : (
-                        <ChevronRight className="w-5 h-5 text-slate-400" />
+                        <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
                       )}
                       <div className="text-left flex flex-wrap items-center gap-2">
                         <h3 className="font-semibold text-slate-800 dark:text-slate-200 text-base">
-                          {group.roomName} 
+                          {group.roomId === "unassigned" ? t('invUnassignedRoom') : group.roomName} 
                           {group.buildingName && <span className="text-slate-500 font-normal text-sm ml-2">({group.buildingName})</span>}
                         </h3>
                         {group.department && (
@@ -1868,14 +1879,14 @@ export default function InventoryClient({
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       {group.devices.some((d: any) => d.condition === "BROKEN") && (
-                        <span className="text-xs font-semibold px-2.5 py-1 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800/50 rounded-full text-red-700 dark:text-red-300">
-                          {group.devices.filter((d: any) => d.condition === "BROKEN").length} yaroqsiz
+                        <span className="text-xs font-semibold px-2.5 py-1 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800/50 rounded-full text-red-700 dark:text-red-300 whitespace-nowrap">
+                          {t('invBrokenCountShort', { count: group.devices.filter((d: any) => d.condition === "BROKEN").length })}
                         </span>
                       )}
-                      <span className="text-sm font-medium px-3 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-full text-blue-600 dark:text-blue-400 shadow-sm">
-                        {group.devices.length} ta qurilma
+                      <span className="text-sm font-medium px-3 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-full text-blue-600 dark:text-blue-400 shadow-sm whitespace-nowrap">
+                        {group.devices.length} {t('devicesUnit')}
                       </span>
                     </div>
                   </button>
@@ -1898,15 +1909,15 @@ export default function InventoryClient({
                                   }
                                 }}
                                 className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                                title="Ushbu xonadagi barcha qurilmalarni tanlash"
+                                title={t('invSelectAllInRoom')}
                               />
                             </th>
                             <th className="px-3 py-3 w-10 text-center text-xs">№</th>
-                            <th className="px-6 py-3">Qurilma (Model)</th>
-                            <th className="px-6 py-3">Kategoriya</th>
-                            <th className="px-6 py-3">Holati</th>
-                            <th className="px-6 py-3">Seriya / Inventar</th>
-                            <th className="px-6 py-3 text-right">Amallar</th>
+                            <th className="px-6 py-3">{t('invDeviceModelCol')}</th>
+                            <th className="px-6 py-3">{t('deviceCategory')}</th>
+                            <th className="px-6 py-3">{t('deviceCondition')}</th>
+                            <th className="px-6 py-3">{t('invSerialInventoryCol')}</th>
+                            <th className="px-6 py-3 text-right">{t('actionsField')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -1936,7 +1947,7 @@ export default function InventoryClient({
                                 {d.condition === "BROKEN" ? (
                                   <div>
                                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300">
-                                      <AlertTriangle className="w-3 h-3" /> Yaroqsiz
+                                      <AlertTriangle className="w-3 h-3" /> {t('conditionBroken')}
                                     </span>
                                     {d.statusNote && (
                                       <p className="text-xs text-red-600 dark:text-red-400 mt-0.5 max-w-[200px] truncate" title={d.statusNote}>
@@ -1946,7 +1957,7 @@ export default function InventoryClient({
                                   </div>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
-                                    <CheckCircle2 className="w-3 h-3" /> Yaroqli
+                                    <CheckCircle2 className="w-3 h-3" /> {t('conditionWorking')}
                                   </span>
                                 )}
                               </td>
@@ -1954,11 +1965,11 @@ export default function InventoryClient({
                                 <div className="text-sm font-mono text-slate-600 dark:text-slate-400">{d.serialNumber || "-"}</div>
                                 {d.inventoryCode && <div className="text-xs font-mono text-slate-400 mt-0.5">Inv: {d.inventoryCode}</div>}
                               </td>
-                              <td className="px-6 py-4 text-right space-x-2">
-                                <button onClick={() => { setDeviceData({...d, roomId: d.roomId || "", condition: d.condition === "BROKEN" ? "BROKEN" : "WORKING", statusNote: d.statusNote || ""}); setIsDeviceModalOpen(true); }} className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors">
+                              <td className="px-6 py-4 text-right space-x-2 whitespace-nowrap">
+                                <button onClick={() => { setDeviceData({...d, roomId: d.roomId || "", condition: d.condition === "BROKEN" ? "BROKEN" : "WORKING", statusNote: d.statusNote || ""}); setIsDeviceModalOpen(true); }} title={t('edit')} aria-label={t('edit')} className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors">
                                   <Edit className="w-4 h-4" />
                                 </button>
-                                <button onClick={() => handleDeleteDevice(d.id)} className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors">
+                                <button onClick={() => handleDeleteDevice(d.id)} title={t('delete')} aria-label={t('delete')} className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors">
                                   <Trash2 className="w-4 h-4" />
                                 </button>
                               </td>
@@ -1975,9 +1986,9 @@ export default function InventoryClient({
 
           {/* Pagination Controls */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between mt-6 bg-white dark:bg-[#111827] px-4 py-3 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
-              <div className="text-sm text-slate-500">
-                Jami <span className="font-semibold text-slate-900 dark:text-white">{groupedArray.length}</span> ta xona, Sahifa <span className="font-semibold text-slate-900 dark:text-white">{currentPage}</span> / {totalPages}
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-6 bg-white dark:bg-[#111827] px-4 py-3 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
+              <div className="text-sm text-slate-500 dark:text-slate-400">
+                {t('invPaginationSummary', { total: groupedArray.length, page: currentPage, pages: totalPages })}
               </div>
               <div className="flex gap-2">
                 <button 
@@ -1985,14 +1996,14 @@ export default function InventoryClient({
                   onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                   className="px-3 py-1 text-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50"
                 >
-                  Oldingi
+                  {t('invPrevPage')}
                 </button>
                 <button 
                   disabled={currentPage === totalPages}
                   onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                   className="px-3 py-1 text-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50"
                 >
-                  Keyingi
+                  {t('invNextPage')}
                 </button>
               </div>
             </div>
@@ -2007,11 +2018,11 @@ export default function InventoryClient({
           <div className="md:col-span-1">
             <div className="bg-white dark:bg-[#111827] rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 sticky top-6">
               <h3 className="text-lg font-semibold mb-4 text-slate-900 dark:text-white">
-                {editingCategoryId ? "Kategoriyani tahrirlash" : "Yangi kategoriya"}
+                {editingCategoryId ? t('invEditCategoryTitle') : t('invNewCategoryTitle')}
               </h3>
               <form onSubmit={handleSaveCategory} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Kategoriya nomi *</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">{t('invCategoryNameLabel')}</label>
                   <input 
                     required
                     type="text" 
@@ -2021,7 +2032,7 @@ export default function InventoryClient({
                       setCategoryName(val);
                       if (val.trim() === "") setIgnoreFormAutoFilter(false);
                     }}
-                    placeholder="Masalan: Monoblok yoki Proyektor"
+                    placeholder={t('invCategoryNamePlaceholder')}
                     className={`w-full px-3 py-2 rounded-xl border bg-white dark:bg-[#111827] text-sm focus:ring-2 outline-none transition-all ${
                       exactCategoryDuplicate
                         ? "border-amber-400 dark:border-amber-500 focus:ring-amber-500"
@@ -2030,41 +2041,41 @@ export default function InventoryClient({
                   />
                   {exactCategoryDuplicate && (
                     <p className="text-xs font-medium text-amber-600 dark:text-amber-400 mt-1.5">
-                      Bunday nomli kategoriya allaqachon mavjud: &ldquo;{exactCategoryDuplicate.name}&rdquo;
+                      {t('invCategoryDuplicateWarning', { name: exactCategoryDuplicate.name })}
                     </p>
                   )}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Standart qurilma nomi (ixtiyoriy)</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">{t('invDefaultDeviceNameLabel')}</label>
                   <input 
                     type="text" 
                     value={categoryDefaultName}
                     onChange={(e) => setCategoryDefaultName(e.target.value)}
-                    placeholder="Masalan: Lenovo, Epson, HP..."
+                    placeholder={t('invDefaultDeviceNamePlaceholder')}
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                   />
-                  <p className="text-xs text-slate-400 mt-1">Xona bo'yicha qo'shishda avtomatik to'ldiriladi.</p>
+                  <p className="text-xs text-slate-400 mt-1">{t('invAutoFillHint')}</p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Standart modeli (ixtiyoriy)</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">{t('invDefaultModelLabel')}</label>
                   <input 
                     type="text" 
                     value={categoryDefaultModel}
                     onChange={(e) => setCategoryDefaultModel(e.target.value)}
-                    placeholder="Masalan: IdeaCentre 3, EB-X49..."
+                    placeholder={t('invDefaultModelPlaceholder')}
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Standart xarakteristika shabloni</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">{t('invSpecTemplateLabel')}</label>
                   <textarea
                     value={categorySpecTemplate}
                     onChange={(e) => setCategorySpecTemplate(e.target.value)}
-                    placeholder="CPU: Core i5, RAM: 8GB, SSD: 512GB..."
+                    placeholder={t('invSpecTemplatePlaceholder')}
                     rows={3}
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all resize-none"
                   />
-                  <p className="text-xs text-slate-400 mt-1">Xona bo'yicha qo'shishda avtomatik to'ldiriladi.</p>
+                  <p className="text-xs text-slate-400 mt-1">{t('invAutoFillHint')}</p>
                 </div>
                 {editingCategoryId && (
                   <div className="p-3 bg-blue-50/80 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/60 rounded-xl">
@@ -2077,10 +2088,10 @@ export default function InventoryClient({
                       />
                       <div className="text-xs">
                         <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-                          Mavjud qurilmalarni ham yangilash
+                          {t('invSyncExistingDevicesTitle')}
                         </span>
                         <span className="text-slate-600 dark:text-slate-400 mt-0.5 block leading-relaxed">
-                          Ushbu kategoriyadagi barcha {categories.find((c: any) => c.id === editingCategoryId)?._count?.devices || 0} ta qurilmaning xarakteristikasini ham ushbu yangi shablonga o'zgartirish.
+                          {t('invSyncExistingDevicesDesc', { count: categories.find((c: any) => c.id === editingCategoryId)?._count?.devices || 0 })}
                         </span>
                       </div>
                     </label>
@@ -2092,7 +2103,7 @@ export default function InventoryClient({
                     disabled={loading}
                     className="flex-1 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 transition-colors"
                   >
-                    {loading ? "Saqlanmoqda..." : editingCategoryId ? "Saqlash" : "Qo'shish"}
+                    {loading ? t('savingText') : editingCategoryId ? t('save') : t('addBtn')}
                   </button>
                   {editingCategoryId && (
                     <button 
@@ -2100,7 +2111,7 @@ export default function InventoryClient({
                     onClick={handleCancelEditCategory}
                     className="px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
                   >
-                    Bekor qilish
+                    {t('cancel')}
                   </button>
                 )}
               </div>
@@ -2108,13 +2119,13 @@ export default function InventoryClient({
 
             {categories.length === 0 && (
               <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800">
-                <p className="text-sm text-slate-500 mb-3">Kategoriyalar ro'yxati bo'shmi?</p>
+                <p className="text-sm text-slate-500 mb-3">{t('invCategoriesEmptyPrompt')}</p>
                 <button 
                   onClick={handleSeedCategories}
                   disabled={loading}
                   className="w-full py-2 bg-slate-800 dark:bg-white text-white dark:text-slate-900 rounded-xl text-sm font-medium hover:bg-slate-700 dark:hover:bg-slate-100 transition-colors"
                 >
-                  Standart kategoriyalarni kiritish
+                  {t('invSeedDefaultCategories')}
                 </button>
               </div>
             )}
@@ -2132,7 +2143,7 @@ export default function InventoryClient({
                   type="text"
                   value={categorySearchQuery}
                   onChange={(e) => setCategorySearchQuery(e.target.value)}
-                  placeholder="Kategoriya nomi, modeli yoki shablon bo'yicha qidirish..."
+                  placeholder={t('invSearchCategoriesPlaceholder')}
                   className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all"
                 />
                 {categorySearchQuery && (
@@ -2140,7 +2151,8 @@ export default function InventoryClient({
                     type="button"
                     onClick={() => setCategorySearchQuery("")}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                    title="Tozalash"
+                    title={t('clearAction')}
+                    aria-label={t('clearAction')}
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -2153,11 +2165,11 @@ export default function InventoryClient({
                 onChange={(e) => setCategoryStatusFilter(e.target.value as any)}
                 className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
               >
-                <option value="ALL">Barcha holatlar</option>
-                <option value="WITH_SPEC">Shabloni kiritilganlar</option>
-                <option value="WITHOUT_SPEC">Shabloni bo&apos;shlar</option>
-                <option value="WITH_DEVICES">Qurilmasi borlar</option>
-                <option value="EMPTY_DEVICES">Qurilmasi yo&apos;q (0 ta)</option>
+                <option value="ALL">{t('invAllConditions')}</option>
+                <option value="WITH_SPEC">{t('invCatFilterWithSpec')}</option>
+                <option value="WITHOUT_SPEC">{t('invCatFilterWithoutSpec')}</option>
+                <option value="WITH_DEVICES">{t('invCatFilterWithDevices')}</option>
+                <option value="EMPTY_DEVICES">{t('invCatFilterEmptyDevices')}</option>
               </select>
 
               {/* Saralash */}
@@ -2166,10 +2178,10 @@ export default function InventoryClient({
                 onChange={(e) => setCategorySortBy(e.target.value as any)}
                 className="py-2 px-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm outline-none text-slate-700 dark:text-slate-200"
               >
-                <option value="NAME_ASC">Alifbo (A–Z)</option>
-                <option value="DEVICES_DESC">Qurilmalar soni (ko&apos;pdan kamga)</option>
-                <option value="NEWEST">Yangi qo&apos;shilganlar</option>
-                <option value="OLDEST">Qo&apos;shilgan tartibi (eskidan yangiga)</option>
+                <option value="NAME_ASC">{t('invSortAlpha')}</option>
+                <option value="DEVICES_DESC">{t('invSortDevicesDesc')}</option>
+                <option value="NEWEST">{t('invSortNewest')}</option>
+                <option value="OLDEST">{t('invSortOldest')}</option>
               </select>
             </div>
 
@@ -2185,7 +2197,7 @@ export default function InventoryClient({
                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
                   }`}
                 >
-                  Barchasi ({categories.length})
+                  {t('all')} ({categories.length})
                 </button>
                 {categoryTypeGroups.map((group) => (
                   <button
@@ -2211,23 +2223,19 @@ export default function InventoryClient({
             {/* Faol filtr va natijalar soni */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
               <span className="text-slate-500 dark:text-slate-400">
-                Ko&apos;rsatilmoqda:{" "}
-                <strong className="text-slate-800 dark:text-slate-200">
-                  {filteredCategories.length}
-                </strong>{" "}
-                / {categories.length} ta kategoriya
+                {t('invShowingCategories', { shown: filteredCategories.length, total: categories.length })}
               </span>
 
               <div className="flex items-center gap-2">
                 {isAutoFilteringFromForm && (
                   <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-medium">
-                    Yangi nomga o&apos;xshash kategoriyalar
+                    {t('invAutoSimilarBadge')}
                     <button
                       type="button"
                       onClick={() => setIgnoreFormAutoFilter(true)}
                       className="underline hover:text-blue-900 dark:hover:text-blue-100 cursor-pointer"
                     >
-                      Barchasini ko&apos;rsatish
+                      {t('invShowAllBtn')}
                     </button>
                   </span>
                 )}
@@ -2242,7 +2250,7 @@ export default function InventoryClient({
                     }}
                     className="text-red-600 dark:text-red-400 hover:underline font-medium cursor-pointer"
                   >
-                    Filtrlarni tozalash
+                    {t('clearFilters')}
                   </button>
                 )}
               </div>
@@ -2255,11 +2263,11 @@ export default function InventoryClient({
                 <thead className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 text-xs uppercase font-semibold">
                   <tr>
                     <th className="px-4 py-3 w-12 text-center">№</th>
-                    <th className="px-5 py-3">Kategoriya nomi</th>
-                    <th className="px-5 py-3">Standart nomi / Modeli</th>
-                    <th className="px-5 py-3">Shablon</th>
-                    <th className="px-5 py-3 text-center">Qurilmalar</th>
-                    <th className="px-5 py-3 text-right">Amal</th>
+                    <th className="px-5 py-3">{t('invCategoryNameCol')}</th>
+                    <th className="px-5 py-3">{t('invDefaultNameModelCol')}</th>
+                    <th className="px-5 py-3">{t('invTemplateCol')}</th>
+                    <th className="px-5 py-3 text-center">{t('invTabDevices')}</th>
+                    <th className="px-5 py-3 text-right">{t('invActionCol')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -2322,14 +2330,16 @@ export default function InventoryClient({
                               setCategorySyncDevices(false);
                             }}
                             className="p-1.5 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors"
-                            title="Tahrirlash"
+                            title={t('edit')}
+                            aria-label={t('edit')}
                           >
                             <Edit className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleDeleteCategory(c.id)}
                             className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
-                            title="O'chirish"
+                            title={t('delete')}
+                            aria-label={t('delete')}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -2341,10 +2351,10 @@ export default function InventoryClient({
                     <tr>
                       <td colSpan={6} className="px-6 py-8 text-center text-slate-500">
                         {categories.length === 0
-                          ? "Hozircha kategoriyalar qo'shilmagan."
+                          ? t('invNoCategoriesYet')
                           : isAutoFilteringFromForm
-                            ? "Bu nomga o'xshash kategoriya topilmadi — bemalol yangi kategoriya qo'shishingiz mumkin!"
-                            : "Filtr bo'yicha mos kategoriya topilmadi."}
+                            ? t('invNoSimilarCategoriesHint')
+                            : t('invNoMatchingCategory')}
                       </td>
                     </tr>
                   )}
@@ -2357,39 +2367,39 @@ export default function InventoryClient({
       )}
 
       {/* Modals */}
-      <Modal isOpen={isBuildingModalOpen} onClose={() => setIsBuildingModalOpen(false)} title={buildingData.id ? "Binoni tahrirlash" : "Yangi bino qo'shish"}>
+      <Modal isOpen={isBuildingModalOpen} onClose={() => setIsBuildingModalOpen(false)} title={buildingData.id ? t('invEditBuildingModal') : t('invAddBuildingModal')}>
         <form onSubmit={handleSaveBuilding} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Bino nomi *</label>
+            <label className="block text-sm font-medium mb-1">{t('invBuildingNameRequired')}</label>
             <input required type="text" value={buildingData.name} onChange={e => setBuildingData({...buildingData, name: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Manzil</label>
+            <label className="block text-sm font-medium mb-1">{t('invAddressCol')}</label>
             <input type="text" value={buildingData.address} onChange={e => setBuildingData({...buildingData, address: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
           </div>
-          <button type="submit" disabled={loading} className="w-full py-2 bg-blue-600 text-white rounded-xl font-medium">{loading ? "Saqlanmoqda..." : "Saqlash"}</button>
+          <button type="submit" disabled={loading} className="w-full py-2 bg-blue-600 text-white rounded-xl font-medium">{loading ? t('savingText') : t('save')}</button>
         </form>
       </Modal>
 
-      <Modal isOpen={isRoomModalOpen} onClose={() => setIsRoomModalOpen(false)} title={roomData.id ? "Xonani tahrirlash" : "Yangi xona qo'shish"}>
+      <Modal isOpen={isRoomModalOpen} onClose={() => setIsRoomModalOpen(false)} title={roomData.id ? t('invEditRoomModal') : t('invAddRoomModal')}>
         <form onSubmit={handleSaveRoom} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium mb-1">Xona nomi *</label>
-            <input required type="text" placeholder="Masalan: 101-xona yoki Kompyuter markazi" value={roomData.name} onChange={e => setRoomData({...roomData, name: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
+            <label className="block text-sm font-medium mb-1">{t('invRoomNameRequired')}</label>
+            <input required type="text" placeholder={t('invRoomNamePlaceholder')} value={roomData.name} onChange={e => setRoomData({...roomData, name: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Qaysi binoda *</label>
+            <label className="block text-sm font-medium mb-1">{t('invWhichBuildingRequired')}</label>
             <select required value={roomData.buildingId} onChange={e => setRoomData({...roomData, buildingId: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent">
-              <option value="">Bino tanlang...</option>
+              <option value="">{t('invSelectBuildingPlaceholder')}</option>
               {buildings.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Kafedra yoki bo'lim (ixtiyoriy)</label>
+            <label className="block text-sm font-medium mb-1">{t('invDeptOptionalLabel')}</label>
             <input 
               type="text" 
               list="room-departments-list" 
-              placeholder="Kafedra yoki bo'limni tanlang yoki yozing..." 
+              placeholder={t('invDeptOptionalPlaceholder')} 
               value={roomData.department} 
               onChange={e => setRoomData({...roomData, department: e.target.value})} 
               className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" 
@@ -2403,28 +2413,28 @@ export default function InventoryClient({
               ))}
             </datalist>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Ro'yxatdan mavjud kafedra/bo'limni tanlashingiz yoki yangi nom kiritishingiz mumkin.
+              {t('invDeptOptionalHint')}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Qavati (ixtiyoriy)</label>
+              <label className="block text-sm font-medium mb-1">{t('invFloorOptionalLabel')}</label>
               <input type="number" value={roomData.floor} onChange={e => setRoomData({...roomData, floor: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Mas'ul shaxs (ixtiyoriy)</label>
-              <input type="text" placeholder="F.I.SH." value={roomData.responsiblePerson} onChange={e => setRoomData({...roomData, responsiblePerson: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
+              <label className="block text-sm font-medium mb-1">{t('invRespOptionalLabel')}</label>
+              <input type="text" placeholder={t('fullName')} value={roomData.responsiblePerson} onChange={e => setRoomData({...roomData, responsiblePerson: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
             </div>
           </div>
-          <button type="submit" disabled={loading} className="w-full py-2 bg-blue-600 text-white rounded-xl font-medium mt-4">{loading ? "Saqlanmoqda..." : "Saqlash"}</button>
+          <button type="submit" disabled={loading} className="w-full py-2 bg-blue-600 text-white rounded-xl font-medium mt-4">{loading ? t('savingText') : t('save')}</button>
         </form>
       </Modal>
 
-      <Modal isOpen={isDeviceModalOpen} onClose={() => setIsDeviceModalOpen(false)} title={deviceData.id ? "Qurilmani tahrirlash" : "Yangi qurilma qo'shish"}>
+      <Modal isOpen={isDeviceModalOpen} onClose={() => setIsDeviceModalOpen(false)} title={deviceData.id ? t('invEditDeviceModal') : t('invAddDeviceModal')}>
         <form onSubmit={handleSaveDevice} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Kategoriya *</label>
+              <label className="block text-sm font-medium mb-1">{t('invCategoryRequired')}</label>
               <select required value={deviceData.categoryId} onChange={e => {
                 const selectedCat = categories.find((c: any) => c.id === e.target.value);
                 setDeviceData({
@@ -2437,35 +2447,35 @@ export default function InventoryClient({
                     : deviceData.specifications
                 });
               }} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent">
-                <option value="">Tanlang...</option>
+                <option value="">{t('invSelectPlaceholder')}</option>
                 {categories.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Qurilma nomi (Turi) *</label>
-              <input required type="text" placeholder="Masalan: Proyektor" value={deviceData.name} onChange={e => setDeviceData({...deviceData, name: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
+              <label className="block text-sm font-medium mb-1">{t('invDeviceTypeRequired')}</label>
+              <input required type="text" placeholder={t('invDeviceNamePlaceholder')} value={deviceData.name} onChange={e => setDeviceData({...deviceData, name: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
             </div>
           </div>
           
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Modeli</label>
+              <label className="block text-sm font-medium mb-1">{t('deviceModel')}</label>
               <input type="text" placeholder="Epson X-568" value={deviceData.model} onChange={e => setDeviceData({...deviceData, model: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Seriya raqami (S/N)</label>
+              <label className="block text-sm font-medium mb-1">{t('invSerialNumberLabel')}</label>
               <input type="text" value={deviceData.serialNumber} onChange={e => setDeviceData({...deviceData, serialNumber: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Xarakteristikasi</label>
-            <input type="text" placeholder="Yadro: i5, RAM: 8GB..." value={deviceData.specifications} onChange={e => setDeviceData({...deviceData, specifications: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
+            <label className="block text-sm font-medium mb-1">{t('invSpecLabel')}</label>
+            <input type="text" placeholder={t('invSpecTemplatePlaceholder')} value={deviceData.specifications} onChange={e => setDeviceData({...deviceData, specifications: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Texnik holati *</label>
+              <label className="block text-sm font-medium mb-1">{t('invConditionRequired')}</label>
               <select
                 value={deviceData.condition}
                 onChange={e => {
@@ -2482,16 +2492,16 @@ export default function InventoryClient({
                     : "border-emerald-300 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300"
                 }`}
               >
-                <option value="WORKING">Yaroqli</option>
-                <option value="BROKEN">Yaroqsiz</option>
+                <option value="WORKING">{t('conditionWorking')}</option>
+                <option value="BROKEN">{t('conditionBroken')}</option>
               </select>
             </div>
             {deviceData.condition === "BROKEN" && (
               <div>
-                <label className="block text-sm font-medium mb-1">Nosozlik sababi (ixtiyoriy)</label>
+                <label className="block text-sm font-medium mb-1">{t('invBrokenReasonOptional')}</label>
                 <input
                   type="text"
-                  placeholder="Masalan: Ekrani singan, plata kuygan..."
+                  placeholder={t('invBrokenReasonPlaceholder')}
                   value={deviceData.statusNote}
                   onChange={e => setDeviceData({ ...deviceData, statusNote: e.target.value })}
                   className="w-full p-2 border border-red-200 dark:border-red-800/60 rounded-xl bg-transparent text-sm"
@@ -2500,11 +2510,11 @@ export default function InventoryClient({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Joylashgan xonasi</label>
+              <label className="block text-sm font-medium mb-1">{t('invRoomLocationLabel')}</label>
               <select value={deviceData.roomId} onChange={e => setDeviceData({...deviceData, roomId: e.target.value})} className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent">
-                <option value="">Xona tanlanmagan</option>
+                <option value="">{t('invNoRoomSelected')}</option>
                 {buildings.map((b: any) => (
                   <optgroup key={b.id} label={b.name}>
                     {sortedRoomsList.filter((r: any) => r.buildingId === b.id).map((r: any) => (
@@ -2517,7 +2527,7 @@ export default function InventoryClient({
             
             {!deviceData.id && (
               <div>
-                <label className="block text-sm font-medium mb-1">Qo'shish soni (ta)</label>
+                <label className="block text-sm font-medium mb-1">{t('invQuantityLabel')}</label>
                 <input 
                   type="number" 
                   min="1" 
@@ -2530,29 +2540,29 @@ export default function InventoryClient({
             )}
           </div>
 
-          <button type="submit" disabled={loading} className="w-full py-2 bg-blue-600 text-white rounded-xl font-medium mt-4">{loading ? "Saqlanmoqda..." : "Saqlash"}</button>
+          <button type="submit" disabled={loading} className="w-full py-2 bg-blue-600 text-white rounded-xl font-medium mt-4">{loading ? t('savingText') : t('save')}</button>
         </form>
       </Modal>
 
       {/* Xona bo'yicha ko'p qurilma qo'shish — Bulk Add Modal */}
-      <Modal isOpen={isBulkModalOpen} onClose={() => setIsBulkModalOpen(false)} title="Xonaga qurilmalar qo'shish" wide>
+      <Modal isOpen={isBulkModalOpen} onClose={() => setIsBulkModalOpen(false)} title={t('invBulkAddModalTitle')} wide>
         <form onSubmit={handleBulkSave} className="space-y-4">
           {/* Bino va Xona tanlash */}
-          <div className="grid grid-cols-2 gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
             <div>
-              <label className="block text-sm font-medium mb-1">Bino *</label>
+              <label className="block text-sm font-medium mb-1">{t('invBuildingRequired')}</label>
               <select 
                 required 
                 value={bulkBuildingId} 
                 onChange={e => { setBulkBuildingId(e.target.value); setBulkRoomId(""); }}
                 className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent"
               >
-                <option value="">Bino tanlang...</option>
+                <option value="">{t('invSelectBuildingPlaceholder')}</option>
                 {buildings.map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Xona *</label>
+              <label className="block text-sm font-medium mb-1">{t('invRoomRequired')}</label>
               <select 
                 required
                 value={bulkRoomId} 
@@ -2560,7 +2570,7 @@ export default function InventoryClient({
                 className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent"
                 disabled={!bulkBuildingId}
               >
-                <option value="">Xona tanlang...</option>
+                <option value="">{t('invSelectRoomPlaceholder')}</option>
                 {sortedRoomsList.filter((r: any) => r.buildingId === bulkBuildingId).map((r: any) => (
                   <option key={r.id} value={r.id}>{r.name}</option>
                 ))}
@@ -2573,12 +2583,12 @@ export default function InventoryClient({
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs font-semibold text-slate-500 uppercase">
-                  <th className="pb-2 pr-2 w-[20%]">Kategoriya *</th>
-                  <th className="pb-2 pr-2 w-[18%]">Nomi *</th>
-                  <th className="pb-2 pr-2 w-[17%]">Modeli</th>
-                  <th className="pb-2 pr-2 w-[18%]">Xarakteristika</th>
-                  <th className="pb-2 pr-2 w-[13%]">Holati</th>
-                  <th className="pb-2 pr-2 w-[9%] text-center">Soni</th>
+                  <th className="pb-2 pr-2 w-[20%]">{t('invCategoryRequired')}</th>
+                  <th className="pb-2 pr-2 w-[18%]">{t('deviceName')} *</th>
+                  <th className="pb-2 pr-2 w-[17%]">{t('deviceModel')}</th>
+                  <th className="pb-2 pr-2 w-[18%]">{t('specifications')}</th>
+                  <th className="pb-2 pr-2 w-[13%]">{t('deviceCondition')}</th>
+                  <th className="pb-2 pr-2 w-[9%] text-center">{t('invQtyCol')}</th>
                   <th className="pb-2 w-[5%]"></th>
                 </tr>
               </thead>
@@ -2603,7 +2613,7 @@ export default function InventoryClient({
                         }}
                         className="w-full p-2 border rounded-lg dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
                       >
-                        <option value="">Tanlang...</option>
+                        <option value="">{t('invSelectPlaceholder')}</option>
                         {categories.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
                       </select>
                     </td>
@@ -2654,13 +2664,13 @@ export default function InventoryClient({
                             : "border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"
                         }`}
                       >
-                        <option value="WORKING">Yaroqli</option>
-                        <option value="BROKEN">Yaroqsiz</option>
+                        <option value="WORKING">{t('conditionWorking')}</option>
+                        <option value="BROKEN">{t('conditionBroken')}</option>
                       </select>
                       {row.condition === "BROKEN" && (
                         <input
                           type="text"
-                          placeholder="Sababi (ixtiyoriy)..."
+                          placeholder={t('invReasonShortPlaceholder')}
                           value={row.statusNote}
                           onChange={e => updateBulkRow(index, "statusNote", e.target.value)}
                           className="w-full px-2 py-1.5 border border-red-200 dark:border-red-800/60 rounded-lg bg-white dark:bg-slate-900 text-xs"
@@ -2682,6 +2692,7 @@ export default function InventoryClient({
                         type="button"
                         onClick={() => removeBulkRow(index)}
                         disabled={bulkRows.length === 1}
+                        aria-label={t('delete')}
                         className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                       >
                         <X className="w-4 h-4" />
@@ -2699,41 +2710,39 @@ export default function InventoryClient({
             onClick={addBulkRow}
             className="w-full py-2 border-2 border-dashed border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 rounded-xl text-sm font-medium hover:border-blue-400 hover:text-blue-500 transition-colors flex items-center justify-center gap-2"
           >
-            <Plus className="w-4 h-4" /> Yangi qurilma satr qo'shish
+            <Plus className="w-4 h-4" /> {t('invAddBulkRowBtn')}
           </button>
 
           {/* Xulosa va Saqlash */}
-          <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-700">
-            <p className="text-sm text-slate-500">
-              Jami: <span className="font-semibold text-slate-800 dark:text-slate-200">
-                {bulkRows.reduce((sum, r) => sum + (r.quantity || 1), 0)} ta qurilma
-              </span> qo'shiladi
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-700">
+            <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">
+              {t('invBulkSummary', { count: bulkRows.reduce((sum, r) => sum + (r.quantity || 1), 0) })}
             </p>
             <button 
               type="submit" 
               disabled={loading || !bulkRoomId}
               className="px-6 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-medium transition-colors"
             >
-              {loading ? "Saqlanmoqda..." : "Hammasini saqlash"}
+              {loading ? t('savingText') : t('invSaveAllBtn')}
             </button>
           </div>
         </form>
       </Modal>
 
-      <Modal isOpen={isBulkMoveModalOpen} onClose={() => setIsBulkMoveModalOpen(false)} title="Qurilmalarni boshqa xonaga ko'chirish">
+      <Modal isOpen={isBulkMoveModalOpen} onClose={() => setIsBulkMoveModalOpen(false)} title={t('invMoveModalTitle')}>
         <form onSubmit={handleBulkMoveSubmit} className="space-y-4">
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Siz jami <span className="font-bold text-indigo-600 dark:text-indigo-400">{selectedDeviceIds.length} ta</span> qurilmani tanladingiz. Ularni qaysi xonaga ko'chirmoqchisiz?
+            {t('invMoveModalDesc', { count: selectedDeviceIds.length })}
           </p>
           <div>
-            <label className="block text-sm font-medium mb-1">Yangi xonani tanlang *</label>
+            <label className="block text-sm font-medium mb-1">{t('invSelectTargetRoomRequired')}</label>
             <select 
               required
               value={bulkMoveTargetRoomId} 
               onChange={e => setBulkMoveTargetRoomId(e.target.value)} 
               className="w-full p-2 border rounded-xl dark:border-slate-700 bg-transparent"
             >
-              <option value="">Xona tanlanmagan</option>
+              <option value="">{t('invNoRoomSelected')}</option>
               {buildings.map((b: any) => (
                 <optgroup key={b.id} label={b.name}>
                   {sortedRoomsList.filter((r: any) => r.buildingId === b.id).map((r: any) => (
@@ -2744,34 +2753,36 @@ export default function InventoryClient({
             </select>
           </div>
           <button type="submit" disabled={loading || !bulkMoveTargetRoomId} className="w-full py-2 bg-indigo-600 text-white rounded-xl font-medium mt-4 transition-colors hover:bg-indigo-700">
-            {loading ? "Ko'chirilmoqda..." : "Ko'chirish"}
+            {loading ? t('invMovingText') : t('invMoveBtn')}
           </button>
         </form>
       </Modal>
 
       {/* CSV Import Modal */}
-      <Modal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} title="CSV orqali qurilmalarni yuklash">
+      <Modal isOpen={isImportModalOpen} onClose={() => setIsImportModalOpen(false)} title={t('invImportModalTitle')}>
         <div className="space-y-6">
           <div className="text-sm text-slate-600 dark:text-slate-400 space-y-2">
-            <p>1. Avval CSV shablonini yuklab oling yoki eksport qilingan fayldan foydalaning.</p>
-            <p>2. Uning ichiga qurilmalarni kiritib, bu yerga yuklang.</p>
+            <p>{t('invImportStep1')}</p>
+            <p>{t('invImportStep2')}</p>
             <p className="text-xs text-amber-600 dark:text-amber-400 mt-2 bg-amber-50 dark:bg-amber-900/20 p-2 rounded">
-              Eslatma: Kategoriya va Xona nomlari tizimdagi nomlar bilan bir xil bo'lishi kerak.
+              {t('invImportNote')}
             </p>
           </div>
           
           <div className="flex justify-center w-full">
-            <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-slate-300 border-dashed rounded-xl cursor-pointer bg-slate-50 dark:hover:bg-bray-800 dark:bg-slate-800/50 hover:bg-slate-100 dark:border-slate-600 dark:hover:border-slate-500 dark:hover:bg-slate-800 transition-colors">
-              <div className="flex flex-col items-center justify-center pt-5 pb-6">
+            <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-slate-300 border-dashed rounded-xl cursor-pointer bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:border-slate-600 dark:hover:border-slate-500 dark:hover:bg-slate-800 transition-colors">
+              <div className="flex flex-col items-center justify-center pt-5 pb-6 px-4 text-center">
                 <Upload className="w-8 h-8 mb-3 text-slate-400" />
-                <p className="mb-2 text-sm text-slate-500 dark:text-slate-400"><span className="font-semibold">Faylni yuklash uchun bosing</span> yoki shu yerga tashlang</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Faqat .csv format</p>
+                <p className="mb-2 text-sm text-slate-500 dark:text-slate-400">
+                  <span className="font-semibold">{t('invImportClickUpload')}</span> {t('invImportOrDrop')}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{t('invImportOnlyCsv')}</p>
               </div>
               <input type="file" accept=".csv" className="hidden" onChange={handleImportCSV} disabled={loading} />
             </label>
           </div>
           
-          {loading && <p className="text-center text-sm text-blue-600">Yuklanmoqda, iltimos kuting...</p>}
+          {loading && <p className="text-center text-sm text-blue-600">{t('invImportLoading')}</p>}
         </div>
       </Modal>
 
@@ -2779,19 +2790,17 @@ export default function InventoryClient({
       <Modal
         isOpen={isBulkConditionModalOpen}
         onClose={() => setIsBulkConditionModalOpen(false)}
-        title={`Qurilmalarni "Yaroqsiz" deb belgilash (${selectedDeviceIds.length} ta)`}
+        title={t('invBulkBrokenModalTitle', { count: selectedDeviceIds.length })}
       >
         <form onSubmit={handleBulkMarkBrokenSubmit} className="space-y-4">
           <p className="text-sm text-slate-600 dark:text-slate-400">
-            Tanlangan <strong>{selectedDeviceIds.length}</strong> ta qurilma{" "}
-            <span className="text-red-600 dark:text-red-400 font-semibold">Yaroqsiz</span>{" "}
-            holatiga o&apos;tkaziladi.
+            {t('invBulkBrokenModalDesc', { count: selectedDeviceIds.length })}
           </p>
           <div>
-            <label className="block text-sm font-medium mb-1">Nosozlik sababi / izohi (ixtiyoriy)</label>
+            <label className="block text-sm font-medium mb-1">{t('invBulkBrokenNoteLabel')}</label>
             <input
               type="text"
-              placeholder="Masalan: Ekrani singan, plata kuygan, ta'mirga muhtoj..."
+              placeholder={t('invBrokenReasonPlaceholder')}
               value={bulkConditionNote}
               onChange={e => setBulkConditionNote(e.target.value)}
               className="w-full p-2.5 border border-slate-300 dark:border-slate-700 rounded-xl bg-transparent text-sm focus:ring-2 focus:ring-red-500 outline-none"
@@ -2803,14 +2812,14 @@ export default function InventoryClient({
               onClick={() => setIsBulkConditionModalOpen(false)}
               className="flex-1 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
             >
-              Bekor qilish
+              {t('cancel')}
             </button>
             <button
               type="submit"
               disabled={loading}
               className="flex-1 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer"
             >
-              {loading ? "Saqlanmoqda..." : "Yaroqsiz deb belgilash"}
+              {loading ? t('savingText') : t('invBulkBrokenConfirmBtn')}
             </button>
           </div>
         </form>
@@ -2822,16 +2831,16 @@ export default function InventoryClient({
         onClose={() => setSelectedOverviewCategoryId(null)}
         title={
           selectedOverviewCategory
-            ? `${selectedOverviewCategory.name} — Xonalar kesimida${
+            ? `${selectedOverviewCategory.name} — ${t('invRoomsBreakdownSuffix')}${
                 overviewConditionFilter === "WORKING"
-                  ? " (Faqat Yaroqli)"
+                  ? ` (${t('invOnlyWorking')})`
                   : overviewConditionFilter === "BROKEN"
-                    ? " (Faqat Yaroqsiz)"
+                    ? ` (${t('invOnlyBroken')})`
                     : ""
               }`
-            : "Xonalar taqsimoti"
+            : t('invRoomsDistributionTitle')
         }
-        wide
+        extraWide
       >
         {selectedOverviewCategory && (
           <div className="space-y-4">
@@ -2841,23 +2850,23 @@ export default function InventoryClient({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
                     <Laptop className="w-3.5 h-3.5" />
-                    Jami: {selectedCategoryRoomsBreakdown.reduce((s, r) => s + r.count, 0)} ta
+                    {t('invTotalLabel')}: {selectedCategoryRoomsBreakdown.reduce((s, r) => s + r.count, 0)} {t('countUnitShort')}
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    Yaroqli: {selectedCategoryRoomsBreakdown.reduce((s, r) => s + r.workingCount, 0)}
+                    {t('conditionWorking')}: {selectedCategoryRoomsBreakdown.reduce((s, r) => s + r.workingCount, 0)}
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300">
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    Yaroqsiz: {selectedCategoryRoomsBreakdown.reduce((s, r) => s + r.brokenCount, 0)}
+                    {t('conditionBroken')}: {selectedCategoryRoomsBreakdown.reduce((s, r) => s + r.brokenCount, 0)}
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
                     <DoorOpen className="w-3.5 h-3.5" />
-                    {selectedCategoryRoomsBreakdown.filter((r) => r.roomId !== "unassigned").length} ta xona
+                    {t('invRoomsCountBadge', { count: selectedCategoryRoomsBreakdown.filter((r) => r.roomId !== "unassigned").length })}
                   </span>
                   {selectedOverviewCategory.defaultModel && (
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      Model: <strong className="text-slate-700 dark:text-slate-200">{selectedOverviewCategory.defaultModel}</strong>
+                      {t('invModelLabel')}: <strong className="text-slate-700 dark:text-slate-200">{selectedOverviewCategory.defaultModel}</strong>
                     </span>
                   )}
                 </div>
@@ -2876,7 +2885,7 @@ export default function InventoryClient({
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    CSV yuklab olish
+                    {t('invCsvDownloadShort')}
                   </button>
                 )}
                 <button
@@ -2893,12 +2902,12 @@ export default function InventoryClient({
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors cursor-pointer"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  Qurilmalar bo&apos;limida ochish
+                  {t('invOpenInDevicesTab')}
                 </button>
               </div>
             </div>
 
-            {/* Modal ichida xona qidiruvi (xonalar 4 tadan ko'p bo'lganda juda qulay) */}
+            {/* Modal ichida xona qidiruvi */}
             {selectedCategoryRoomsBreakdown.length > 4 && (
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -2906,13 +2915,14 @@ export default function InventoryClient({
                   type="text"
                   value={overviewModalRoomSearch}
                   onChange={(e) => setOverviewModalRoomSearch(e.target.value)}
-                  placeholder="Xona, bino, kafedra, mas'ul shaxs yoki inventar kodi bo'yicha qidirish..."
+                  placeholder={t('invSearchRoomsModalPlaceholder')}
                   className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] text-sm focus:ring-2 focus:ring-blue-500 outline-none"
                 />
                 {overviewModalRoomSearch && (
                   <button
                     type="button"
                     onClick={() => setOverviewModalRoomSearch("")}
+                    aria-label={t('clearAction')}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                   >
                     <X className="w-4 h-4" />
@@ -2921,28 +2931,28 @@ export default function InventoryClient({
               </div>
             )}
 
-            {/* Xonalar jadvali */}
+            {/* Xonalar jadvali — compact padding inside extraWide modal so all 9 columns fit on 1280px */}
             {filteredModalRoomRows.length === 0 ? (
               <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
                 {selectedCategoryRoomsBreakdown.length === 0
-                  ? "Ushbu filtr bo'yicha hech qaysi xonada qurilma topilmadi."
-                  : "Qidiruvga mos xona topilmadi."}
+                  ? t('invNoRoomsForFilter')
+                  : t('invNoRoomsForSearch')}
               </div>
             ) : (
               <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm border-collapse">
-                    <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-xs uppercase font-semibold border-b border-slate-200 dark:border-slate-800">
+                  <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                    <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 text-[11px] uppercase font-semibold border-b border-slate-200 dark:border-slate-800">
                       <tr>
-                        <th className="px-3 py-3 w-10 text-center">№</th>
-                        <th className="px-4 py-3">Bino va qavat</th>
-                        <th className="px-4 py-3">Xona nomi</th>
-                        <th className="px-4 py-3">Kafedra / Bo&apos;lim</th>
-                        <th className="px-4 py-3">Xona mas&apos;uli</th>
-                        <th className="px-4 py-3">Inventar / Seriya &amp; Izoh</th>
-                        <th className="px-3 py-3 text-center text-emerald-700 dark:text-emerald-400">Yaroqli</th>
-                        <th className="px-3 py-3 text-center text-red-600 dark:text-red-400">Yaroqsiz</th>
-                        <th className="px-3 py-3 text-center">Jami</th>
+                        <th className="px-2.5 py-2.5 w-9 text-center">№</th>
+                        <th className="px-2.5 py-2.5">{t('invBuildingFloorCol')}</th>
+                        <th className="px-2.5 py-2.5">{t('invRoomNameCol')}</th>
+                        <th className="px-2.5 py-2.5">{t('invDeptDivisionCol')}</th>
+                        <th className="px-2.5 py-2.5">{t('invRoomRespCol')}</th>
+                        <th className="px-2.5 py-2.5">{t('invInvSerialNoteCol')}</th>
+                        <th className="px-2.5 py-2.5 text-center text-emerald-700 dark:text-emerald-400 whitespace-nowrap">{t('conditionWorking')}</th>
+                        <th className="px-2.5 py-2.5 text-center text-red-600 dark:text-red-400 whitespace-nowrap">{t('conditionBroken')}</th>
+                        <th className="px-2.5 py-2.5 text-center whitespace-nowrap">{t('invTotalLabel')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -2951,10 +2961,10 @@ export default function InventoryClient({
                           key={row.roomId}
                           className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors"
                         >
-                          <td className="px-3 py-3 text-center text-xs font-semibold text-slate-400">
+                          <td className="px-2.5 py-2.5 text-center text-xs font-semibold text-slate-400">
                             {idx + 1}
                           </td>
-                          <td className="px-4 py-3 text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                          <td className="px-2.5 py-2.5 text-slate-700 dark:text-slate-300 whitespace-nowrap">
                             {row.roomId === "unassigned" ? (
                               <span className="text-slate-400 italic">—</span>
                             ) : (
@@ -2962,38 +2972,42 @@ export default function InventoryClient({
                                 {row.buildingName || "-"}
                                 {row.floor !== null && (
                                   <span className="text-xs text-slate-500 dark:text-slate-400">
-                                    {" "}• {row.floor}-qavat
+                                    {" "}• {t('invFloorSuffix', { floor: row.floor })}
                                   </span>
                                 )}
                               </span>
                             )}
                           </td>
-                          <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                          <td className="px-2.5 py-2.5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
                             {row.roomId === "unassigned" ? (
                               <span className="text-amber-600 dark:text-amber-400 italic font-medium">
-                                {row.roomName}
+                                {t('invUnassignedRoom')}
                               </span>
                             ) : (
-                              <div className="inline-flex items-center gap-2">
+                              <div className="inline-flex items-center gap-1.5">
                                 <span>{row.roomName}</span>
                                 <Link
                                   href={`/admin/inventory/rooms/${row.roomId}/passport`}
                                   target="_blank"
                                   className="text-[11px] font-medium px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-colors"
-                                  title="Shu xonaning pasportini ochish"
+                                  title={t('invPassportTooltip')}
                                 >
-                                  Pasport
+                                  {t('roomPassport')}
                                 </Link>
                               </div>
                             )}
                           </td>
-                          <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
-                            {row.department || <span className="text-slate-400 italic">—</span>}
+                          <td className="px-2.5 py-2.5 text-xs text-slate-600 dark:text-slate-300 max-w-[155px]">
+                            <span className="line-clamp-2 block" title={row.department || undefined}>
+                              {row.department || <span className="text-slate-400 italic">—</span>}
+                            </span>
                           </td>
-                          <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">
-                            {row.responsiblePerson || <span className="text-slate-400 italic">—</span>}
+                          <td className="px-2.5 py-2.5 text-xs text-slate-700 dark:text-slate-300 max-w-[135px]">
+                            <span className="line-clamp-2 block" title={row.responsiblePerson || undefined}>
+                              {row.responsiblePerson || <span className="text-slate-400 italic">—</span>}
+                            </span>
                           </td>
-                          <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400 max-w-[200px]">
+                          <td className="px-2.5 py-2.5 text-xs text-slate-600 dark:text-slate-400 max-w-[165px]">
                             {row.codes.length > 0 && (
                               <span className="line-clamp-2 block" title={row.codes.join(", ")}>
                                 {row.codes.join(", ")}
@@ -3001,21 +3015,21 @@ export default function InventoryClient({
                             )}
                             {row.notes.length > 0 && (
                               <span className="text-red-600 dark:text-red-400 line-clamp-2 block mt-0.5" title={row.notes.join("; ")}>
-                                Izoh: {row.notes.join("; ")}
+                                {t('invNotePrefix')}: {row.notes.join("; ")}
                               </span>
                             )}
                             {row.codes.length === 0 && row.notes.length === 0 && (
                               <span className="text-slate-400 italic">—</span>
                             )}
                           </td>
-                          <td className="px-3 py-3 text-center font-semibold text-emerald-700 dark:text-emerald-400">
+                          <td className="px-2.5 py-2.5 text-center font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                             {row.workingCount}
                           </td>
-                          <td className="px-3 py-3 text-center font-semibold text-red-600 dark:text-red-400">
+                          <td className="px-2.5 py-2.5 text-center font-semibold text-red-600 dark:text-red-400 whitespace-nowrap">
                             {row.brokenCount}
                           </td>
-                          <td className="px-3 py-3 text-center">
-                            <span className="inline-flex items-center justify-center min-w-[2rem] px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                          <td className="px-2.5 py-2.5 text-center whitespace-nowrap">
+                            <span className="inline-flex items-center justify-center min-w-[2rem] px-2 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
                               {row.count}
                             </span>
                           </td>
@@ -3024,22 +3038,22 @@ export default function InventoryClient({
                     </tbody>
                     <tfoot className="bg-slate-100/80 dark:bg-slate-800/70 border-t-2 border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white">
                       <tr>
-                        <td colSpan={2} className="px-4 py-3 text-right uppercase text-xs tracking-wider">
-                          JAMI:
+                        <td colSpan={2} className="px-2.5 py-2.5 text-right uppercase text-xs tracking-wider">
+                          {t('invTotalLabel')}:
                         </td>
-                        <td colSpan={4} className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
-                          {filteredModalRoomRows.filter((r) => r.roomId !== "unassigned").length} ta xona
+                        <td colSpan={4} className="px-2.5 py-2.5 text-xs text-slate-600 dark:text-slate-300">
+                          {t('invRoomsCountBadge', { count: filteredModalRoomRows.filter((r) => r.roomId !== "unassigned").length })}
                           {filteredModalRoomRows.some((r) => r.roomId === "unassigned")
-                            ? " (+ biriktirilmaganlar)"
+                            ? ` ${t('invPlusUnassigned')}`
                             : ""}
                         </td>
-                        <td className="px-3 py-3 text-center text-emerald-700 dark:text-emerald-400">
+                        <td className="px-2.5 py-2.5 text-center text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                           {filteredModalTotalWorking}
                         </td>
-                        <td className="px-3 py-3 text-center text-red-600 dark:text-red-400">
+                        <td className="px-2.5 py-2.5 text-center text-red-600 dark:text-red-400 whitespace-nowrap">
                           {filteredModalTotalBroken}
                         </td>
-                        <td className="px-3 py-3 text-center text-base text-blue-600 dark:text-blue-400">
+                        <td className="px-2.5 py-2.5 text-center text-base text-blue-600 dark:text-blue-400 whitespace-nowrap">
                           {filteredModalTotalDevices}
                         </td>
                       </tr>

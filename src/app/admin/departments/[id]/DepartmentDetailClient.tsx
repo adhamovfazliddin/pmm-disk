@@ -4,6 +4,7 @@ import { ArrowLeft, BookOpen, Clock, Download, Eye, Link2, Mail, Phone, Calendar
 import { useRouter } from "next/navigation";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { useLanguage } from "@/lib/i18n";
+import { formatLastLogin, useHydrated } from "@/lib/formatDate";
 
 type DepartmentDetailClientProps = {
   department: {
@@ -40,21 +41,10 @@ type DepartmentDetailClientProps = {
   }[];
 };
 
-function formatLastLogin(date: Date | null): string {
-  if (!date) return "Hech kirmagani";
-  const diff = Date.now() - new Date(date).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 60) return `${mins} daqiqa oldin`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} soat oldin`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days} kun oldin`;
-  return new Date(date).toLocaleDateString("uz-UZ");
-}
-
 export default function DepartmentDetailClient({ department, chartData, materials, teachersList }: DepartmentDetailClientProps) {
   const router = useRouter();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const hydrated = useHydrated();
 
   const getInitials = (name: string) =>
     name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || '?';
@@ -149,7 +139,7 @@ export default function DepartmentDetailClient({ department, chartData, material
                   </div>
                   <div>
                     <p className="text-xs text-slate-500 dark:text-slate-400">Oxirgi marta kirgan</p>
-                    <p className="font-medium text-slate-800 dark:text-slate-200">{formatLastLogin(department.lastLoginAt)}</p>
+                    <p className="font-medium text-slate-800 dark:text-slate-200">{formatLastLogin(department.lastLoginAt, language, hydrated)}</p>
                   </div>
                 </div>
 

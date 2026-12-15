@@ -5,17 +5,10 @@ import { createMaterial, deleteMaterial, updateMaterial } from "@/app/actions/ma
 import { Plus, Trash2, ExternalLink, Download, Edit2, Search, Filter, LayoutGrid, List, FileText, Video, Presentation, FileArchive, File, BookOpen, Eye, Lock, FolderPlus, Globe, CheckSquare, XSquare, X, Check, Loader2, Info, Link2, UserCheck, Building2, User } from "lucide-react";
 import { toast } from "sonner";
 import Pagination from "@/components/ui/Pagination";
-
-const FORMAT_ICONS = {
-  PDF: <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400 border border-red-200/60 dark:border-red-500/20"><FileText className="w-4 h-4" /><span className="text-xs font-semibold">PDF</span></div>,
-  Video: <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-500/20"><Video className="w-4 h-4" /><span className="text-xs font-semibold">Video</span></div>,
-  Presentation: <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-400 border border-orange-200/60 dark:border-orange-500/20"><Presentation className="w-4 h-4" /><span className="text-xs font-semibold">PPTX</span></div>,
-  Archive: <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 dark:bg-slate-500/10 dark:text-slate-400 border border-slate-200/60 dark:border-slate-500/20"><FileArchive className="w-4 h-4" /><span className="text-xs font-semibold">Archive</span></div>,
-  Document: <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400 border border-blue-200/60 dark:border-blue-500/20"><File className="w-4 h-4" /><span className="text-xs font-semibold">DOCX</span></div>,
-};
 import { useRouter } from "next/navigation";
 import { getDrivePreviewUrl, getDriveDownloadUrl } from "@/lib/drive";
 import { useLanguage } from "@/lib/i18n";
+import { formatStableDate } from "@/lib/formatDate";
 
 interface Material {
   id: string;
@@ -57,6 +50,64 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
   const [searchTerm, setSearchTerm] = useState("");
   const [formatFilter, setFormatFilter] = useState("ALL");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isModalOpen]);
+
+  const renderFormatBadge = (fmt: string) => {
+    switch (fmt) {
+      case "PDF":
+        return (
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-400 border border-red-200/60 dark:border-red-500/20 w-max">
+            <FileText className="w-4 h-4" />
+            <span className="text-xs font-semibold">PDF</span>
+          </div>
+        );
+      case "Video":
+        return (
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-500/20 w-max">
+            <Video className="w-4 h-4" />
+            <span className="text-xs font-semibold">{t("formatVideo")}</span>
+          </div>
+        );
+      case "Presentation":
+        return (
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-400 border border-orange-200/60 dark:border-orange-500/20 w-max">
+            <Presentation className="w-4 h-4" />
+            <span className="text-xs font-semibold">{t("formatPresentation")}</span>
+          </div>
+        );
+      case "Archive":
+        return (
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 dark:bg-slate-500/10 dark:text-slate-400 border border-slate-200/60 dark:border-slate-500/20 w-max">
+            <FileArchive className="w-4 h-4" />
+            <span className="text-xs font-semibold">{t("formatArchive")}</span>
+          </div>
+        );
+      case "Document":
+        return (
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400 border border-blue-200/60 dark:border-blue-500/20 w-max">
+            <File className="w-4 h-4" />
+            <span className="text-xs font-semibold">{t("formatDocument")}</span>
+          </div>
+        );
+      default:
+        return (
+          <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 dark:bg-slate-500/10 dark:text-slate-400 border border-slate-200/60 dark:border-slate-500/20 w-max">
+            <File className="w-4 h-4" />
+            <span className="text-xs font-semibold">{fmt}</span>
+          </div>
+        );
+    }
+  };
 
   const getInitials = (name: string) => {
     return name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() || '?';
@@ -170,7 +221,7 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
           onClick={openAddModal}
           className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 flex items-center gap-2 transition-colors shrink-0 shadow-sm"
         >
-          <Plus className="w-4 h-4" /> {t('addMaterial')}
+          <Plus className="w-4 h-4" /> {t('addMaterialBtn')}
         </button>
       </div>
 
@@ -187,32 +238,35 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <div className="relative shrink-0">
-            <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Filter className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
             <select 
               value={formatFilter}
               onChange={(e) => setFormatFilter(e.target.value)}
-              className="pl-9 pr-4 py-2 border border-slate-300 dark:border-slate-700/60 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-slate-50/50 dark:bg-[#1E293B]/60 text-slate-900 dark:text-white min-w-[150px] transition-colors appearance-none"
+              style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none', backgroundImage: 'none' }}
+              className="pl-9 pr-4 py-2 border border-slate-300 dark:border-slate-700/60 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-slate-50/50 dark:bg-[#1E293B]/60 text-slate-900 dark:text-white min-w-[160px] transition-colors appearance-none"
             >
               <option value="ALL">{t('allFormats')}</option>
               <option value="PDF">PDF</option>
-              <option value="Video">Video</option>
-              <option value="Presentation">Presentation</option>
-              <option value="Document">Document</option>
-              <option value="Archive">Archive</option>
+              <option value="Video">{t('formatVideo')}</option>
+              <option value="Presentation">{t('formatPresentation')}</option>
+              <option value="Document">{t('formatDocument')}</option>
+              <option value="Archive">{t('formatArchive')}</option>
             </select>
           </div>
           
           <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#1E293B]/60 p-1 rounded-lg border border-slate-200 dark:border-slate-700/60 shrink-0">
             <button
               onClick={() => handleViewModeChange('grid')}
-              title="Katakcha ko'rinishi / Сетка"
+              title={t('gridView')}
+              aria-label={t('gridView')}
               className={`p-1.5 rounded-md transition-colors ${viewMode === 'grid' ? 'bg-white dark:bg-slate-600 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
             >
               <LayoutGrid className="w-4 h-4" />
             </button>
             <button
               onClick={() => handleViewModeChange('list')}
-              title="Ro'yxat ko'rinishi / Список"
+              title={t('listView')}
+              aria-label={t('listView')}
               className={`p-1.5 rounded-md transition-colors ${viewMode === 'list' ? 'bg-white dark:bg-slate-600 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
             >
               <List className="w-4 h-4" />
@@ -238,7 +292,7 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                 <div className="p-5 flex-1">
                   <div className="flex justify-between items-start mb-4">
                     <div>
-                      {FORMAT_ICONS[material.format as keyof typeof FORMAT_ICONS] || <div className="flex items-center gap-2 px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 dark:bg-slate-500/10 dark:text-slate-400 border border-slate-200/60 dark:border-slate-500/20"><File className="w-4 h-4" /><span className="text-xs font-semibold">{material.format}</span></div>}
+                      {renderFormatBadge(material.format)}
                     </div>
                     <div className="flex flex-col gap-2 items-end">
                       <span className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-100 text-slate-700 dark:bg-[#1E293B]/60 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700/60 transition-colors">
@@ -260,7 +314,7 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                 <div className="px-5 py-4 bg-slate-50/50 dark:bg-slate-800/30 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-col gap-3 mt-auto transition-colors">
                   <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-medium h-4">
                     {material.visibility === "RESTRICTED" && (
-                       <span>Biriktirilganlar: {material.assignments?.length || 0}</span>
+                       <span>{t('assignedCountLabel')}: {material.assignments?.length || 0}</span>
                     )}
                   </div>
                   
@@ -314,14 +368,14 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                 <th className="p-4 font-semibold text-slate-600 dark:text-slate-300">{t('subjectField')}</th>
                 <th className="p-4 font-semibold text-slate-600 dark:text-slate-300">{t('formatField')}</th>
                 <th className="p-4 font-semibold text-slate-600 dark:text-slate-300">{t('visibilityField')}</th>
-                <th className="p-4 font-semibold text-slate-600 dark:text-slate-300">Yuklangan sana</th>
+                <th className="p-4 font-semibold text-slate-600 dark:text-slate-300">{t('uploadedDateCol')}</th>
                 <th className="p-4 font-semibold text-slate-600 dark:text-slate-300 text-right">{t('actionsField')}</th>
               </tr>
             </thead>
             <tbody>
               {filteredMaterials.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="p-12 text-center text-slate-500 dark:text-slate-400">
+                  <td colSpan={7} className="p-12 text-center text-slate-500 dark:text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-3">
                       <div className="p-4 bg-slate-100 dark:bg-[#1E293B]/60 rounded-full">
                         <Search className="w-8 h-8 text-slate-400 dark:text-slate-500" />
@@ -348,25 +402,19 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                     </span>
                   </td>
                   <td className="p-4 align-middle">
-                    {FORMAT_ICONS[material.format as keyof typeof FORMAT_ICONS] || <span className="text-sm font-medium">{material.format}</span>}
+                    {renderFormatBadge(material.format)}
                   </td>
                   <td className="p-4 align-middle">
                     <span className={`flex w-max items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full border ${material.visibility === 'GLOBAL' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400 border-emerald-200/60 dark:border-emerald-500/20' : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400 border-amber-200/60 dark:border-amber-500/20'}`}>
                       {material.visibility === 'GLOBAL' ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />} {material.visibility === 'GLOBAL' ? t('global') : t('restricted')}
                     </span>
                     {material.visibility === "RESTRICTED" && (
-                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Biriktirilganlar: {material.assignments?.length || 0}</p>
+                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">{t('assignedCountLabel')}: {material.assignments?.length || 0}</p>
                     )}
                   </td>
                   <td className="p-4 align-middle">
-                    <span className="text-sm text-slate-600 dark:text-slate-300 font-medium">
-                      {new Date((material as any).createdAt || Date.now()).toLocaleString("ru-RU", {
-                        day: '2-digit',
-                        month: '2-digit',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      }).replace(',', '')}
+                    <span className="text-sm text-slate-600 dark:text-slate-300 font-medium whitespace-nowrap">
+                      {formatStableDate((material as any).createdAt)}
                     </span>
                   </td>
                   <td className="p-4 align-middle text-right">
@@ -423,7 +471,14 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
       )}
 
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-in fade-in duration-200">
+        <div
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-[80] animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsModalOpen(false);
+          }}
+        >
           <div className="bg-white dark:bg-[#111827] rounded-t-3xl sm:rounded-3xl p-6 sm:p-8 w-full max-w-4xl shadow-2xl max-h-[90vh] overflow-y-auto custom-scrollbar border border-slate-200 dark:border-slate-800 animate-in slide-in-from-bottom-full sm:slide-in-from-bottom-8 sm:zoom-in-95 duration-300">
             {/* Header */}
             <div className="flex justify-between items-start mb-6">
@@ -433,14 +488,19 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                 </div>
                 <div>
                   <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">
-                    {isEditMode ? t('editMaterial') : "Yangi material qo'shish"}
+                    {isEditMode ? t('editMaterial') : t('addMaterialTitle')}
                   </h2>
                   <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                    Google Drive havolasi orqali yangi o'quv materialini tizimga biriktiring
+                    {t('addMaterialModalSubtitle')}
                   </p>
                 </div>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors">
+              <button
+                onClick={() => setIsModalOpen(false)}
+                aria-label={t('close')}
+                title={t('close')}
+                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -458,7 +518,7 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                         required 
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
-                        placeholder="Material nomi (masalan: Anesteziologiya asoslari)"
+                        placeholder={t('materialTitlePlaceholderAdmin')}
                         className={`w-full pl-11 pr-4 py-2.5 rounded-xl border ${fieldErrors.title ? 'border-red-500' : 'border-slate-200 dark:border-slate-700/60'} bg-slate-50 dark:bg-[#1E293B]/60 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none transition-all`} 
                       />
                     </div>
@@ -474,7 +534,7 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                           required 
                           value={subject}
                           onChange={(e) => setSubject(e.target.value)}
-                          placeholder="Fan yoki yo'nalish nomi"
+                          placeholder={t('subjectPlaceholderAdmin')}
                           className={`w-full pl-11 pr-4 py-2.5 rounded-xl border ${fieldErrors.subject ? 'border-red-500' : 'border-slate-200 dark:border-slate-700/60'} bg-slate-50 dark:bg-[#1E293B]/60 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none transition-all`} 
                         />
                       </div>
@@ -495,13 +555,14 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                           required 
                           value={format}
                           onChange={(e) => setFormat(e.target.value)}
+                          style={{ WebkitAppearance: 'none', MozAppearance: 'none', appearance: 'none', backgroundImage: 'none' }}
                           className={`w-full pl-11 pr-4 py-2.5 rounded-xl border ${fieldErrors.format ? 'border-red-500' : 'border-slate-200 dark:border-slate-700/60'} bg-slate-50 dark:bg-[#1E293B]/60 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none transition-all appearance-none`}
                         >
                           <option value="PDF">PDF</option>
-                          <option value="Video">Video</option>
-                          <option value="Presentation">Presentation (PPTX)</option>
-                          <option value="Document">Document (DOCX)</option>
-                          <option value="Archive">Archive (ZIP)</option>
+                          <option value="Video">{t('formatVideo')}</option>
+                          <option value="Presentation">{t('formatPresentation')} (PPTX)</option>
+                          <option value="Document">{t('formatDocument')} (DOCX)</option>
+                          <option value="Archive">{t('formatArchive')} (ZIP)</option>
                         </select>
                       </div>
                       {fieldErrors.format && <p className="text-red-500 text-xs mt-1">{fieldErrors.format.join(", ")}</p>}
@@ -514,7 +575,7 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       rows={4} 
-                      placeholder="Material haqida qisqacha ma'lumot..."
+                      placeholder={t('materialDescPlaceholderAdmin')}
                       className={`w-full p-3.5 rounded-xl border ${fieldErrors.description ? 'border-red-500' : 'border-slate-200 dark:border-slate-700/60'} bg-slate-50 dark:bg-[#1E293B]/60 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none transition-all custom-scrollbar`} 
                     />
                     {fieldErrors.description && <p className="text-red-500 text-xs mt-1">{fieldErrors.description.join(", ")}</p>}
@@ -533,14 +594,14 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                           const match = val.match(/(?:https?:\/\/)?(?:drive\.google\.com\/(?:file\/d\/|open\?id=|drive\/folders\/)|docs\.google\.com\/(?:document\/d\/|presentation\/d\/|spreadsheets\/d\/))([a-zA-Z0-9_-]{15,})/);
                           setDriveUrl(match ? match[1] : val);
                         }}
-                        placeholder="https://drive.google.com/file/d/... yoki Fayl ID" 
+                        placeholder={t('driveUrlPlaceholderAdmin')} 
                         className={`w-full pl-11 pr-4 py-2.5 rounded-xl border ${fieldErrors.driveUrl ? 'border-red-500' : 'border-slate-200 dark:border-slate-700/60'} bg-slate-50 dark:bg-[#1E293B]/60 text-slate-900 dark:text-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none transition-all`} 
                       />
                     </div>
                     {fieldErrors.driveUrl && <p className="text-red-500 text-xs mt-1">{fieldErrors.driveUrl.join(", ")}</p>}
                     <div className="flex items-start gap-1.5 mt-2 text-xs text-slate-500 dark:text-slate-400">
                       <Info className="w-4 h-4 shrink-0 mt-0.5 text-blue-500" />
-                      <span>Fayl Google Drive'da «Barcha havola egalari uchun ochiq» holatda bo'lishi kerak.</span>
+                      <span>{t('drivePublicHintAdmin')}</span>
                     </div>
                   </div>
                 </div>
@@ -548,7 +609,7 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                 {/* Right Column */}
                 <div className="space-y-5">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Ko'rinish Huquqi</label>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{t('visibilityRightLabel')}</label>
                     <div className="grid grid-cols-2 gap-3">
                       <button
                         type="button"
@@ -560,7 +621,7 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                         }`}
                       >
                         <Globe className="w-6 h-6" />
-                        <span className="text-sm font-medium">«Barchaga ochiq»</span>
+                        <span className="text-sm font-medium text-center leading-tight">{t('visibilityOpenAll')}</span>
                       </button>
                       <button
                         type="button"
@@ -572,7 +633,7 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                         }`}
                       >
                         <UserCheck className="w-6 h-6" />
-                        <span className="text-sm font-medium text-center leading-tight">«Faqat tanlanganlarga»</span>
+                        <span className="text-sm font-medium text-center leading-tight">{t('visibilitySelectedOnly')}</span>
                       </button>
                     </div>
                   </div>
@@ -581,22 +642,22 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                   {visibility === "RESTRICTED" && (
                     <div className="flex flex-col h-full max-h-[360px] animate-in fade-in slide-in-from-top-4 duration-300">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-2 gap-2">
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Kafedra yoki O'qituvchilarni biriktirish</label>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{t('assignDeptOrTeachers')}</label>
                         
                         <div className="flex items-center gap-2 text-xs bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
                           <button 
                             type="button" 
-                            onClick={() => setAssignedTeachers(activeAssignees.map(t => t.id))}
+                            onClick={() => setAssignedTeachers(activeAssignees.map(item => item.id))}
                             className="flex items-center gap-1.5 px-2 py-1 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 rounded-md transition-all font-medium"
                           >
-                            <CheckSquare className="w-3.5 h-3.5" /> Barchasi
+                            <CheckSquare className="w-3.5 h-3.5" /> {t('all')}
                           </button>
                           <button 
                             type="button" 
                             onClick={() => setAssignedTeachers([])}
                             className="flex items-center gap-1.5 px-2 py-1 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-red-600 dark:hover:text-red-400 rounded-md transition-all font-medium"
                           >
-                            <XSquare className="w-3.5 h-3.5" /> Tozalash
+                            <XSquare className="w-3.5 h-3.5" /> {t('clearAction')}
                           </button>
                         </div>
                       </div>
@@ -607,7 +668,7 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                             <input 
                               type="text" 
-                              placeholder="Qidirish..." 
+                              placeholder={t('search')} 
                               value={teacherSearchQuery}
                               onChange={(e) => setTeacherSearchQuery(e.target.value)}
                               className="w-full pl-9 pr-3 py-2 text-sm bg-transparent border-none outline-none text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-0"
@@ -616,7 +677,7 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                         </div>
                         <div className="overflow-y-auto p-2 space-y-1 max-h-[220px] custom-scrollbar">
                           {activeAssignees
-                            .filter(t => t.name.toLowerCase().includes(teacherSearchQuery.toLowerCase()) || t.email.toLowerCase().includes(teacherSearchQuery.toLowerCase()))
+                            .filter(item => item.name.toLowerCase().includes(teacherSearchQuery.toLowerCase()) || item.email.toLowerCase().includes(teacherSearchQuery.toLowerCase()))
                             .map(assignee => {
                               const isChecked = assignedTeachers.includes(assignee.id);
                               const isDepartment = assignee.role === "DEPARTMENT";
@@ -645,7 +706,7 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                                   </div>
                                   <div className="flex flex-col min-w-0 flex-1">
                                     <span className="text-sm font-medium text-slate-900 dark:text-white truncate">
-                                      {assignee.name} {isDepartment && <span className="ml-1 text-[10px] uppercase tracking-wider bg-indigo-100 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400 px-1.5 py-0.5 rounded-sm">Kafedra</span>}
+                                      {assignee.name} {isDepartment && <span className="ml-1 text-[10px] uppercase tracking-wider bg-indigo-100 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400 px-1.5 py-0.5 rounded-sm">{t('departmentBadgeShort')}</span>}
                                     </span>
                                     <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                                       <span className="truncate">{assignee.email}</span>
@@ -654,16 +715,16 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                                 </label>
                               )
                             })}
-                            {activeAssignees.filter(t => t.name.toLowerCase().includes(teacherSearchQuery.toLowerCase()) || t.email.toLowerCase().includes(teacherSearchQuery.toLowerCase())).length === 0 && (
+                            {activeAssignees.filter(item => item.name.toLowerCase().includes(teacherSearchQuery.toLowerCase()) || item.email.toLowerCase().includes(teacherSearchQuery.toLowerCase())).length === 0 && (
                               <div className="p-6 text-center text-sm text-slate-500 flex flex-col items-center gap-2">
                                 <Search className="w-6 h-6 text-slate-300" />
-                                <span>Hech narsa topilmadi</span>
+                                <span>{t('nothingFound')}</span>
                               </div>
                             )}
                         </div>
                         {assignedTeachers.length > 0 && (
-                          <div className="p-2.5 bg-slate-100/50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-700/60 text-xs font-medium text-slate-600 dark:text-slate-300 text-center">
-                            Tanlandi: <span className="text-blue-600 dark:text-blue-400">{assignedTeachers.length} ta foydalanuvchi/kafedra</span>
+                          <div className="p-2.5 bg-slate-100/50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-700/60 text-xs font-medium text-blue-600 dark:text-blue-400 text-center">
+                            {t('selectedAssigneesSummary', { count: assignedTeachers.length })}
                           </div>
                         )}
                       </div>
@@ -680,7 +741,7 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                   onClick={() => setIsModalOpen(false)} 
                   className="px-5 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors flex items-center gap-2"
                 >
-                  <X className="w-4 h-4" /> Bekor qilish
+                  <X className="w-4 h-4" /> {t('cancel')}
                 </button>
                 <button 
                   type="submit" 
@@ -688,7 +749,7 @@ export default function MaterialsClient({ initialMaterials, activeAssignees }: {
                   className="px-6 py-2.5 text-sm font-medium bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all shadow-md hover:shadow-lg disabled:opacity-70 flex items-center gap-2"
                 >
                   {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-                  {isEditMode ? t('save') : "Saqlash"}
+                  {isSubmitting ? t('savingText') : t('save')}
                 </button>
               </div>
             </form>

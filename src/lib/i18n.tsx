@@ -10,7 +10,7 @@ type Translations = typeof uz;
 interface LanguageContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
-  t: (key: keyof Translations, params?: Record<string, string>) => string;
+  t: (key: keyof Translations, params?: Record<string, string | number>) => string;
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
@@ -31,13 +31,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     localStorage.setItem("app_lang", lang);
   };
 
-  const t = (key: keyof Translations, params?: Record<string, string>) => {
+  const t = (key: keyof Translations, params?: Record<string, string | number>) => {
     const dict = language === "UZ" ? uz : ru;
     let text = dict[key] || key;
     
     if (params) {
       Object.keys(params).forEach(p => {
-        text = text.replace(`{${p}}`, params[p]);
+        text = text.replaceAll(`{${p}}`, String(params[p]));
       });
     }
     return text;

@@ -17,10 +17,10 @@ export default function MobileBottomNav({ role, pendingCount = 0 }: { role: stri
   const { t } = useLanguage();
 
   const superAdminLinks: BottomNavLink[] = [
-    { href: "/admin", icon: LayoutDashboard, label: t("dashboard") },
+    { href: "/admin", icon: LayoutDashboard, label: t("navAdminHome") },
     { href: "/admin/teachers", icon: Users, label: t("teachers") },
     { href: "/admin/materials", icon: FileText, label: t("materials") },
-    { href: "/admin/materials/pending", icon: FileText, label: t("pending"), badge: pendingCount },
+    { href: "/admin/materials/pending", icon: FileText, label: t("navPendingShort"), badge: pendingCount },
     { href: "/admin/settings", icon: Settings, label: t("settings") },
   ];
 

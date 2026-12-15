@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Plus, X, Pencil, Trash2, Video, ExternalLink, BookOpen, Search, Building2, Globe, PlayCircle, Sparkles, Type, Link2, AlignLeft, ShieldCheck, Lock, Loader2, Save, LayoutGrid, List } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { addGlobalResourceAction, deleteGlobalResourceAction, updateGlobalResourceAction } from "@/app/actions/resource";
@@ -57,6 +57,27 @@ export default function ResourcesClient({
   const [filterCategory, setFilterCategory] = useState("ALL"); // ALL, VIDEO, LINK
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
+  useEffect(() => {
+    if (!isResourceModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsResourceModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isResourceModalOpen]);
+
+  const getLocalizedCategory = (category: string | undefined, type: string) => {
+    if (!category || category === 'Video Dars') {
+      return type === 'video' ? t('videoLesson') : t('websiteLink');
+    }
+    if (category === 'Foydali Link') {
+      return t('websiteLink');
+    }
+    return category;
+  };
+
   const getYouTubeVideoId = (url: string) => {
     if (!url) return null;
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
@@ -110,33 +131,33 @@ export default function ResourcesClient({
         const res = await updateGlobalResourceAction(editingResourceId, resourceToSave);
         if (res.success && res.resource) {
           setGlobalResources(globalResources.map(r => r.id === editingResourceId ? res.resource : r));
-          toast.success("Resurs yangilandi");
+          toast.success(t('resourceUpdated'));
         }
       } else {
         const res = await addGlobalResourceAction(resourceToSave);
         if (res.success && res.resource) {
           setGlobalResources([res.resource, ...globalResources]);
-          toast.success("Resurs qo'shildi");
+          toast.success(t('resourceAdded'));
         }
       }
       setIsResourceModalOpen(false);
     } catch (error) {
-      toast.error("Xatolik yuz berdi");
+      toast.error(t('errorOccurred'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleDeleteResource = async (id: string) => {
-    if (confirm("Ushbu resursni o'chirishni xohlaysizmi?")) {
+    if (confirm(t('confirmDeleteResourceAdmin'))) {
       try {
         const res = await deleteGlobalResourceAction(id);
         if (res.success) {
           setGlobalResources(globalResources.filter(r => r.id !== id));
-          toast.success("Resurs o'chirildi");
+          toast.success(t('deleted'));
         }
       } catch (error) {
-        toast.error("Xatolik yuz berdi");
+        toast.error(t('errorOccurred'));
       }
     }
   };
@@ -186,17 +207,17 @@ export default function ResourcesClient({
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto">
+    <div className="space-y-6 max-w-7xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-2">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white transition-colors">Resurslarni Boshqarish</h1>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">Platformadagi foydali resurslar va video darslarni bu yerdan boshqarasiz.</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white transition-colors">{t('resourcesManagementTitle')}</h1>
+          <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">{t('resourcesManagementDesc')}</p>
         </div>
         <button 
           onClick={openAddModal}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white text-sm font-semibold rounded-xl transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5"
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white text-sm font-semibold rounded-xl transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5 shrink-0"
         >
-          <Plus className="w-5 h-5" /> Resurs qo'shish
+          <Plus className="w-5 h-5" /> {t('addResourceBtn')}
         </button>
       </div>
 
@@ -207,7 +228,7 @@ export default function ResourcesClient({
             <BookOpen className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Jami Resurslar</p>
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{t('totalResourcesStat')}</p>
             <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats.total}</p>
           </div>
         </div>
@@ -216,7 +237,7 @@ export default function ResourcesClient({
             <Video className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Video Darslar</p>
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{t('videoLessons')}</p>
             <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats.videos}</p>
           </div>
         </div>
@@ -225,7 +246,7 @@ export default function ResourcesClient({
             <Globe className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Foydali Havolalar</p>
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{t('usefulLinks')}</p>
             <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats.links}</p>
           </div>
         </div>
@@ -234,7 +255,7 @@ export default function ResourcesClient({
             <Building2 className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Kafedralarga biriktirilgan</p>
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{t('assignedResourcesStat')}</p>
             <p className="text-2xl font-bold text-gray-900 dark:text-white">{stats.restricted}</p>
           </div>
         </div>
@@ -246,19 +267,19 @@ export default function ResourcesClient({
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
           <input
             type="text"
-            placeholder="Resurslarni izlash (nomi yoki tavsifi bo'yicha)..."
+            placeholder={t('searchResourcesPlaceholder')}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-10 pr-4 py-2.5 border border-slate-300 dark:border-slate-700/60 bg-slate-50/50 dark:bg-[#1E293B]/60 text-slate-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-colors"
           />
         </div>
         
-        <div className="flex items-center gap-4 w-full md:w-auto justify-between md:justify-end">
+        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto justify-between md:justify-end">
           <div className="flex flex-wrap gap-1.5 items-center bg-slate-100 dark:bg-[#1E293B]/60 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700/60">
             {[
-              { value: "ALL", label: "Barchasi" },
-              { value: "VIDEO", label: "Video Darslar" },
-              { value: "LINK", label: "Tashqi Havolalar" },
+              { value: "ALL", label: t('all') },
+              { value: "VIDEO", label: t('videoLessons') },
+              { value: "LINK", label: t('externalLinksStat') },
             ].map(fmt => (
               <button
                 key={fmt.value}
@@ -276,12 +297,16 @@ export default function ResourcesClient({
           <div className="flex items-center gap-1 bg-slate-100 dark:bg-[#1E293B]/60 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700/60 shrink-0">
             <button
               onClick={() => setViewMode('grid')}
+              title={t('gridView')}
+              aria-label={t('gridView')}
               className={`p-1.5 rounded-lg transition-colors ${viewMode === 'grid' ? 'bg-white dark:bg-slate-600 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
             >
               <LayoutGrid className="w-5 h-5" />
             </button>
             <button
               onClick={() => setViewMode('list')}
+              title={t('listView')}
+              aria-label={t('listView')}
               className={`p-1.5 rounded-lg transition-colors ${viewMode === 'list' ? 'bg-white dark:bg-slate-600 shadow-sm text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`}
             >
               <List className="w-5 h-5" />
@@ -327,11 +352,11 @@ export default function ResourcesClient({
                 
                 {/* Action overlay Grid View */}
                 {viewMode === 'grid' && (
-                  <div className="absolute top-3 right-3 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 translate-y-2 group-hover:translate-y-0 z-20">
-                    <button onClick={() => openEditModal(resource)} className="p-2 bg-white/90 dark:bg-slate-800/90 hover:bg-white text-blue-600 dark:text-blue-400 rounded-lg shadow-sm backdrop-blur-md transition-colors" title="Tahrirlash">
+                  <div className="absolute top-3 right-3 flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300 sm:translate-y-2 sm:group-hover:translate-y-0 z-20">
+                    <button onClick={() => openEditModal(resource)} className="p-2 bg-white/90 dark:bg-slate-800/90 hover:bg-white text-blue-600 dark:text-blue-400 rounded-lg shadow-sm backdrop-blur-md transition-colors" title={t('edit')} aria-label={t('edit')}>
                       <Pencil className="w-4 h-4" />
                     </button>
-                    <button onClick={() => handleDeleteResource(resource.id)} className="p-2 bg-white/90 dark:bg-slate-800/90 hover:bg-white text-red-600 dark:text-red-400 rounded-lg shadow-sm backdrop-blur-md transition-colors" title="O'chirish">
+                    <button onClick={() => handleDeleteResource(resource.id)} className="p-2 bg-white/90 dark:bg-slate-800/90 hover:bg-white text-red-600 dark:text-red-400 rounded-lg shadow-sm backdrop-blur-md transition-colors" title={t('delete')} aria-label={t('delete')}>
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -345,7 +370,7 @@ export default function ResourcesClient({
                         : 'bg-emerald-500/90 text-white border-emerald-400/50'
                     }`}>
                       {resource.type === 'video' ? <Video className="w-3 h-3" /> : <ExternalLink className="w-3 h-3" />}
-                      {resource.category || (resource.type === 'video' ? 'Video Dars' : 'Foydali Link')}
+                      {getLocalizedCategory(resource.category, resource.type)}
                     </span>
                   </div>
                 )}
@@ -360,7 +385,7 @@ export default function ResourcesClient({
                         : 'bg-emerald-50 text-emerald-600 border-emerald-200/60 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20'
                     }`}>
                       {resource.type === 'video' ? <Video className="w-3.5 h-3.5" /> : <ExternalLink className="w-3.5 h-3.5" />} 
-                      {resource.category}
+                      {getLocalizedCategory(resource.category, resource.type)}
                     </span>
                     
                     <span className={`px-2.5 py-1 text-xs font-semibold rounded-md border flex items-center gap-1.5 ${
@@ -368,7 +393,7 @@ export default function ResourcesClient({
                         ? 'bg-blue-50 text-blue-600 border-blue-200/60 dark:bg-blue-500/10 dark:text-blue-400 dark:border-blue-500/20'
                         : 'bg-purple-50 text-purple-600 border-purple-200/60 dark:bg-purple-500/10 dark:text-purple-400 dark:border-purple-500/20'
                     }`}>
-                      {(!resource.visibility || resource.visibility === 'GLOBAL') ? 'Global / Barcha uchun' : 'Kafedralarga cheklangan'}
+                      {(!resource.visibility || resource.visibility === 'GLOBAL') ? t('globalForAllBadge') : t('restrictedDeptsBadge')}
                     </span>
                   </div>
                 )}
@@ -385,12 +410,12 @@ export default function ResourcesClient({
                   <div className={`${viewMode === 'list' ? 'flex items-center gap-4' : 'mb-4 space-y-1.5'}`}>
                     {resource.departmentIds && resource.departmentIds.length > 0 && (
                       <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                        <Building2 className="w-3.5 h-3.5" /> <span className="font-semibold text-slate-700 dark:text-slate-300">Kafedralar:</span> {resource.departmentIds.length} ta
+                        <Building2 className="w-3.5 h-3.5" /> <span className="font-semibold text-slate-700 dark:text-slate-300">{t('departments')}:</span> {resource.departmentIds.length} {t('countUnitShort')}
                       </p>
                     )}
                     {resource.teacherIds && resource.teacherIds.length > 0 && (
                       <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                        <BookOpen className="w-3.5 h-3.5" /> <span className="font-semibold text-slate-700 dark:text-slate-300">O'qituvchilar:</span> {resource.teacherIds.length} ta
+                        <BookOpen className="w-3.5 h-3.5" /> <span className="font-semibold text-slate-700 dark:text-slate-300">{t('teachers')}:</span> {resource.teacherIds.length} {t('countUnitShort')}
                       </p>
                     )}
                   </div>
@@ -398,7 +423,7 @@ export default function ResourcesClient({
                 
                 {viewMode === 'list' && (!resource.visibility || resource.visibility === 'GLOBAL') && (
                   <p className="text-xs text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-1.5">
-                     <Globe className="w-3.5 h-3.5" /> Global / Barcha uchun
+                     <Globe className="w-3.5 h-3.5" /> {t('globalForAllBadge')}
                   </p>
                 )}
 
@@ -409,7 +434,7 @@ export default function ResourcesClient({
                         ? 'bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50'
                         : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-400 dark:hover:bg-emerald-900/50'
                     }`}>
-                      {resource.type === 'video' ? "YouTube'da ko'rish" : "Veb-saytga o'tish"} <ExternalLink className="w-4 h-4" />
+                      {resource.type === 'video' ? t('watchOnYouTube') : t('visitWebsite')} <ExternalLink className="w-4 h-4" />
                     </a>
                   </div>
                 )}
@@ -423,14 +448,14 @@ export default function ResourcesClient({
                       ? 'bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50'
                       : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-400 dark:hover:bg-emerald-900/50'
                   }`}>
-                    Havolani ochish <ExternalLink className="w-4 h-4" />
+                    {t('openLinkBtn')} <ExternalLink className="w-4 h-4" />
                   </a>
                   <div className="grid grid-cols-2 gap-2 mt-1">
-                    <button onClick={() => openEditModal(resource)} className="flex items-center justify-center gap-1.5 p-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-blue-600 dark:text-blue-400 rounded-lg transition-colors text-xs font-semibold" title="Tahrirlash">
-                      <Pencil className="w-3.5 h-3.5" /> Tahrirlash
+                    <button onClick={() => openEditModal(resource)} className="flex items-center justify-center gap-1.5 p-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-blue-600 dark:text-blue-400 rounded-lg transition-colors text-xs font-semibold" title={t('edit')}>
+                      <Pencil className="w-3.5 h-3.5" /> {t('edit')}
                     </button>
-                    <button onClick={() => handleDeleteResource(resource.id)} className="flex items-center justify-center gap-1.5 p-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-red-600 dark:text-red-400 rounded-lg transition-colors text-xs font-semibold" title="O'chirish">
-                      <Trash2 className="w-3.5 h-3.5" /> O'chirish
+                    <button onClick={() => handleDeleteResource(resource.id)} className="flex items-center justify-center gap-1.5 p-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50 dark:hover:bg-slate-800 text-red-600 dark:text-red-400 rounded-lg transition-colors text-xs font-semibold" title={t('delete')}>
+                      <Trash2 className="w-3.5 h-3.5" /> {t('delete')}
                     </button>
                   </div>
                 </div>
@@ -440,26 +465,33 @@ export default function ResourcesClient({
         })}
 
         {filteredResources.length === 0 && (
-          <div className="col-span-full py-16 flex flex-col items-center justify-center text-center bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
+          <div className="col-span-full py-16 flex flex-col items-center justify-center text-center bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm transition-colors px-4">
             <div className="w-16 h-16 mb-4 rounded-full bg-slate-100 dark:bg-[#1E293B]/60 flex items-center justify-center">
               <Search className="w-8 h-8 text-slate-400" />
             </div>
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Resurslar topilmadi</h3>
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">{t('noResourcesFound')}</h3>
             <p className="text-gray-500 dark:text-gray-400 max-w-sm mb-6">
-              Siz izlayotgan shartlar bo'yicha hech qanday resurs mavjud emas yoki qidiruvni o'zgartirib ko'ring.
+              {t('noResourcesAdminHint')}
             </p>
             <button 
               onClick={openAddModal}
               className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl transition-colors shadow-sm"
             >
-              <Plus className="w-4 h-4" /> Birinchi resursni qo'shish
+              <Plus className="w-4 h-4" /> {t('addFirstResourceBtn')}
             </button>
           </div>
         )}
       </div>
 
       {isResourceModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md overflow-y-auto">
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsResourceModalOpen(false);
+          }}
+        >
           <div className="bg-white dark:bg-[#111827] rounded-3xl shadow-2xl w-full max-w-3xl border border-slate-200/80 dark:border-slate-800/80 my-8 overflow-hidden flex flex-col max-h-[90vh]">
             <div className="flex justify-between items-center p-4 sm:p-6 border-b border-slate-100 dark:border-slate-800/50 bg-slate-50/50 dark:bg-slate-900/50 shrink-0">
               <div className="flex items-center gap-3">
@@ -467,11 +499,13 @@ export default function ResourcesClient({
                   <Sparkles className="w-5 h-5" />
                 </div>
                 <h3 className="text-xl font-bold text-gray-900 dark:text-white">
-                  {editingResourceId ? "Resursni Tahrirlash" : "Yangi Resurs Qo'shish"}
+                  {editingResourceId ? t('editResourceModalTitle') : t('addResourceModalTitle')}
                 </h3>
               </div>
               <button 
                 onClick={() => setIsResourceModalOpen(false)}
+                aria-label={t('close')}
+                title={t('close')}
                 className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
               >
                 <X className="w-4 h-4" />
@@ -483,7 +517,7 @@ export default function ResourcesClient({
                 
                 {/* Asosiy Ma'lumotlar Section */}
                 <div className="space-y-5">
-                  <h4 className="text-sm font-bold tracking-wider text-slate-500 dark:text-slate-400 uppercase">1. Asosiy Ma'lumotlar</h4>
+                  <h4 className="text-sm font-bold tracking-wider text-slate-500 dark:text-slate-400 uppercase">{t('resMainInfoSection')}</h4>
                   
                   {/* Resurs Turi (Visual Cards) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -502,8 +536,8 @@ export default function ResourcesClient({
                         <PlayCircle className="w-5 h-5" />
                       </div>
                       <div>
-                        <h5 className={`font-bold ${newResource.type === 'video' ? 'text-red-700 dark:text-red-400' : 'text-slate-700 dark:text-slate-300'}`}>YouTube Video</h5>
-                        <p className={`text-xs mt-1 ${newResource.type === 'video' ? 'text-red-600/80 dark:text-red-400/80' : 'text-slate-500 dark:text-slate-400'}`}>YouTube darslik havolasi</p>
+                        <h5 className={`font-bold ${newResource.type === 'video' ? 'text-red-700 dark:text-red-400' : 'text-slate-700 dark:text-slate-300'}`}>{t('youtubeVideoCardTitle')}</h5>
+                        <p className={`text-xs mt-1 ${newResource.type === 'video' ? 'text-red-600/80 dark:text-red-400/80' : 'text-slate-500 dark:text-slate-400'}`}>{t('youtubeVideoCardDesc')}</p>
                       </div>
                     </button>
                     
@@ -522,8 +556,8 @@ export default function ResourcesClient({
                         <Globe className="w-5 h-5" />
                       </div>
                       <div>
-                        <h5 className={`font-bold ${newResource.type === 'link' ? 'text-blue-700 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300'}`}>Veb-sayt / Link</h5>
-                        <p className={`text-xs mt-1 ${newResource.type === 'link' ? 'text-blue-600/80 dark:text-blue-400/80' : 'text-slate-500 dark:text-slate-400'}`}>Foydali maqola yoki sayt</p>
+                        <h5 className={`font-bold ${newResource.type === 'link' ? 'text-blue-700 dark:text-blue-400' : 'text-slate-700 dark:text-slate-300'}`}>{t('websiteLink')}</h5>
+                        <p className={`text-xs mt-1 ${newResource.type === 'link' ? 'text-blue-600/80 dark:text-blue-400/80' : 'text-slate-500 dark:text-slate-400'}`}>{t('websiteCardDesc')}</p>
                       </div>
                     </button>
                   </div>
@@ -531,7 +565,7 @@ export default function ResourcesClient({
                   {/* Sarlavha & URL */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Sarlavha</label>
+                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{t('titleField')}</label>
                       <div className="relative">
                         <Type className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                         <input 
@@ -540,12 +574,12 @@ export default function ResourcesClient({
                           value={newResource.title}
                           onChange={(e) => setNewResource({...newResource, title: e.target.value})}
                           className="w-full pl-11 pr-4 py-2.5 border-2 border-slate-200 dark:border-slate-700 bg-transparent text-slate-900 dark:text-white rounded-xl focus:border-emerald-500 dark:focus:border-emerald-500 outline-none transition-colors"
-                          placeholder="Resurs nomi..."
+                          placeholder={t('resourceNamePlaceholderAdmin')}
                         />
                       </div>
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Resurs Havolasi (URL)</label>
+                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{t('resourceUrlLabelAdmin')}</label>
                       <div className="relative">
                         <Link2 className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                         <input 
@@ -563,8 +597,8 @@ export default function ResourcesClient({
                   {/* Tavsif */}
                   <div>
                     <div className="flex justify-between items-center mb-2">
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Qisqacha Tavsif</label>
-                      <span className="text-xs text-slate-400">{newResource.description.length} belgi</span>
+                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">{t('shortDescLabelAdmin')}</label>
+                      <span className="text-xs text-slate-400">{newResource.description.length} {t('charsUnit')}</span>
                     </div>
                     <div className="relative">
                       <AlignLeft className="absolute left-3.5 top-3.5 w-5 h-5 text-slate-400" />
@@ -573,7 +607,7 @@ export default function ResourcesClient({
                         value={newResource.description}
                         onChange={(e) => setNewResource({...newResource, description: e.target.value})}
                         className="w-full pl-11 pr-4 py-3 border-2 border-slate-200 dark:border-slate-700 bg-transparent text-slate-900 dark:text-white rounded-xl focus:border-emerald-500 dark:focus:border-emerald-500 outline-none resize-none h-28 transition-colors"
-                        placeholder="Resurs haqida qisqacha ma'lumot kiriting..."
+                        placeholder={t('resourceDescPlaceholderAdmin')}
                       />
                     </div>
                   </div>
@@ -581,9 +615,9 @@ export default function ResourcesClient({
 
                 <hr className="border-slate-200 dark:border-slate-800" />
 
-                {/* Dostup Section */}
+                {/* Permissions Section */}
                 <div className="space-y-5">
-                  <h4 className="text-sm font-bold tracking-wider text-slate-500 dark:text-slate-400 uppercase">2. Ruxsatlar (Dostup)</h4>
+                  <h4 className="text-sm font-bold tracking-wider text-slate-500 dark:text-slate-400 uppercase">{t('resPermissionsSection')}</h4>
                   
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <button
@@ -597,8 +631,8 @@ export default function ResourcesClient({
                     >
                       <Globe className={`w-5 h-5 ${newResource.visibility === 'GLOBAL' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`} />
                       <div>
-                        <h5 className={`font-semibold text-sm ${newResource.visibility === 'GLOBAL' ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'}`}>Global (Barchaga)</h5>
-                        <p className={`text-xs mt-0.5 ${newResource.visibility === 'GLOBAL' ? 'text-emerald-600/80 dark:text-emerald-400/80' : 'text-slate-500 dark:text-slate-400'}`}>Hamma ko'ra oladi</p>
+                        <h5 className={`font-semibold text-sm ${newResource.visibility === 'GLOBAL' ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'}`}>{t('globalAccessTitle')}</h5>
+                        <p className={`text-xs mt-0.5 ${newResource.visibility === 'GLOBAL' ? 'text-emerald-600/80 dark:text-emerald-400/80' : 'text-slate-500 dark:text-slate-400'}`}>{t('globalAccessDesc')}</p>
                       </div>
                     </button>
                     
@@ -613,8 +647,8 @@ export default function ResourcesClient({
                     >
                       <ShieldCheck className={`w-5 h-5 ${newResource.visibility === 'RESTRICTED' ? 'text-purple-600 dark:text-purple-400' : 'text-slate-400'}`} />
                       <div>
-                        <h5 className={`font-semibold text-sm ${newResource.visibility === 'RESTRICTED' ? 'text-purple-700 dark:text-purple-400' : 'text-slate-700 dark:text-slate-300'}`}>Cheklangan</h5>
-                        <p className={`text-xs mt-0.5 ${newResource.visibility === 'RESTRICTED' ? 'text-purple-600/80 dark:text-purple-400/80' : 'text-slate-500 dark:text-slate-400'}`}>Aniq shaxslar uchun</p>
+                        <h5 className={`font-semibold text-sm ${newResource.visibility === 'RESTRICTED' ? 'text-purple-700 dark:text-purple-400' : 'text-slate-700 dark:text-slate-300'}`}>{t('restrictedAccessTitle')}</h5>
+                        <p className={`text-xs mt-0.5 ${newResource.visibility === 'RESTRICTED' ? 'text-purple-600/80 dark:text-purple-400/80' : 'text-slate-500 dark:text-slate-400'}`}>{t('restrictedAccessDesc')}</p>
                       </div>
                     </button>
                   </div>
@@ -623,7 +657,7 @@ export default function ResourcesClient({
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5 animate-in fade-in slide-in-from-top-2 duration-300 pt-2">
                       <div className="bg-slate-50 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
                         <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3">
-                          <Building2 className="w-4 h-4 text-slate-500" /> Kafedralar ({newResource.departmentIds.length})
+                          <Building2 className="w-4 h-4 text-slate-500" /> {t('departments')} ({newResource.departmentIds.length})
                         </label>
                         <div className="h-40 overflow-y-auto pr-2 space-y-1.5 custom-scrollbar">
                           {departments.map(dept => (
@@ -642,14 +676,14 @@ export default function ResourcesClient({
                             </label>
                           ))}
                           {departments.length === 0 && (
-                            <div className="text-sm text-slate-500 text-center py-4">Kafedralar topilmadi</div>
+                            <div className="text-sm text-slate-500 text-center py-4">{t('noDepartmentsExist')}</div>
                           )}
                         </div>
                       </div>
                       
                       <div className="bg-slate-50 dark:bg-slate-800/30 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
                         <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3">
-                          <BookOpen className="w-4 h-4 text-slate-500" /> O'qituvchilar ({newResource.teacherIds.length})
+                          <BookOpen className="w-4 h-4 text-slate-500" /> {t('teachers')} ({newResource.teacherIds.length})
                         </label>
                         <div className="h-40 overflow-y-auto pr-2 space-y-1.5 custom-scrollbar">
                           {teachers.map(teacher => (
@@ -673,7 +707,7 @@ export default function ResourcesClient({
                             </label>
                           ))}
                           {teachers.length === 0 && (
-                            <div className="text-sm text-slate-500 text-center py-4">O'qituvchilar topilmadi</div>
+                            <div className="text-sm text-slate-500 text-center py-4">{t('noTeachersFound')}</div>
                           )}
                         </div>
                       </div>
@@ -690,18 +724,18 @@ export default function ResourcesClient({
                 onClick={() => setIsResourceModalOpen(false)}
                 className="px-5 py-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white rounded-xl border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-all shadow-sm"
               >
-                Bekor qilish
+                {t('cancel')}
               </button>
               <button 
                 type="submit"
                 form="resource-form"
                 disabled={isSubmitting}
-                className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 disabled:opacity-50 text-white rounded-xl transition-all shadow-md hover:shadow-lg"
+                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-semibold bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 disabled:opacity-50 text-white rounded-xl transition-all shadow-md hover:shadow-lg"
               >
                 {isSubmitting ? (
-                  <><Loader2 className="w-4 h-4 animate-spin" /> Saqlanmoqda...</>
+                  <><Loader2 className="w-4 h-4 animate-spin" /> {t('savingText')}</>
                 ) : (
-                  <><Save className="w-4 h-4" /> Saqlash</>
+                  <><Save className="w-4 h-4" /> {t('save')}</>
                 )}
               </button>
             </div>

@@ -25,7 +25,7 @@ export default function AppLayout({ children, role, email, name, department, pen
     { href: "/admin/materials/pending", icon: FileText, label: t('pendingMaterialsTitle') || "Kutilayotganlar", badge: pendingCount },
     { href: "/admin/resources", icon: BookOpen, label: t('resources') },
     { href: "/admin/library", icon: Library, label: t('library') },
-    { href: "/admin/inventory", icon: Package, label: "Inventarizatsiya" },
+    { href: "/admin/inventory", icon: Package, label: t('inventory') },
     { href: "/admin/contact", icon: Users, label: t('contact') },
     { href: "/admin/settings", icon: Settings, label: t('settings') },
   ];
@@ -46,30 +46,30 @@ export default function AppLayout({ children, role, email, name, department, pen
           />
         )}
         
-        <aside className={`fixed inset-y-0 left-0 z-[70] w-64 bg-gray-100 dark:bg-[#0D131F] border-r border-gray-200 shadow-2xl md:shadow-sm dark:border-slate-800/80 flex flex-col transition-transform duration-200 will-change-transform md:relative md:translate-x-0 print:hidden ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="p-4 border-b border-dashed border-gray-300 dark:border-gray-700 flex items-center gap-3">
-          <Image src="/logo.png" alt="ARCPE Logo" width={40} height={40} className="rounded-md object-contain" />
-          <span className="font-bold text-gray-800 dark:text-gray-100 text-sm leading-tight">{t('title')}</span>
+        <aside className={`fixed inset-y-0 left-0 z-[70] md:z-auto w-64 bg-gray-100 dark:bg-[#0D131F] border-r border-gray-200 shadow-2xl md:shadow-sm dark:border-slate-800/80 flex flex-col transition-transform duration-200 will-change-transform md:relative md:translate-x-0 print:hidden ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="p-3.5 border-b border-dashed border-gray-300 dark:border-gray-700 flex items-center gap-3 shrink-0">
+          <Image src="/logo.png" alt="ARCPE Logo" width={36} height={36} className="rounded-md object-contain shrink-0" />
+          <span className="font-bold text-gray-800 dark:text-gray-100 text-[13px] leading-snug">{t('title')}</span>
         </div>
-        <nav className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 space-y-1">
+        <nav className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-2.5 space-y-0.5">
           {role === "SUPERADMIN" && adminLinks.map((item) => {
             const isActive = pathname === item.href;
             return (
               <Link onClick={() => setIsMobileMenuOpen(false)}
                 key={item.href}
                 href={item.href} 
-                className={`flex items-center justify-between px-4 py-3 rounded-xl transition-all ${
+                className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13.5px] leading-snug transition-all ${
                   isActive 
                     ? 'bg-blue-50 text-blue-600 font-semibold dark:bg-blue-900/30 dark:text-blue-400' 
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <item.icon className={`w-5 h-5 ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}`} />
-                  {item.label}
+                <div className="flex items-center gap-3 min-w-0">
+                  <item.icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'}`} />
+                  <span className="truncate">{item.label}</span>
                 </div>
                 {item.badge !== undefined && item.badge > 0 && (
-                  <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                  <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm shrink-0 ml-2">
                     {item.badge}
                   </span>
                 )}
@@ -167,18 +167,18 @@ export default function AppLayout({ children, role, email, name, department, pen
         </nav>
         
         {/* Toggles & Logout */}
-        <div className="p-4 border-t border-dashed border-gray-300 dark:border-gray-700 space-y-4">
-          <div className="flex items-center justify-between bg-white dark:bg-gray-800/80 p-1.5 rounded-full border border-gray-200/50 dark:border-gray-700/50 shadow-sm">
+        <div className="p-3 border-t border-dashed border-gray-300 dark:border-gray-700 space-y-2.5 shrink-0">
+          <div className="flex items-center justify-between bg-white dark:bg-gray-800/80 p-1 rounded-full border border-gray-200/50 dark:border-gray-700/50 shadow-sm">
             <div className="flex items-center gap-1">
               <button 
                 onClick={() => setLanguage("UZ")} 
-                className={`px-3 py-1.5 text-xs font-semibold rounded-full transition-all duration-300 ${language === 'UZ' ? 'bg-white dark:bg-gray-600 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}`}
+                className={`px-3 py-1 text-xs font-semibold rounded-full transition-all duration-300 ${language === 'UZ' ? 'bg-white dark:bg-gray-600 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}`}
               >
                 UZ
               </button>
               <button 
                 onClick={() => setLanguage("RU")} 
-                className={`px-3 py-1.5 text-xs font-semibold rounded-full transition-all duration-300 ${language === 'RU' ? 'bg-white dark:bg-gray-600 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}`}
+                className={`px-3 py-1 text-xs font-semibold rounded-full transition-all duration-300 ${language === 'RU' ? 'bg-white dark:bg-gray-600 shadow-sm text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}`}
               >
                 RU
               </button>
@@ -198,8 +198,8 @@ export default function AppLayout({ children, role, email, name, department, pen
             )}
           </div>
 
-          <div className="flex items-center gap-3 bg-white dark:bg-gray-800/50 p-2.5 rounded-2xl border border-gray-100 dark:border-gray-700/50 shadow-sm hover:shadow-md transition-shadow">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-sm shrink-0 shadow-lg ${
+          <div className="flex items-center gap-2.5 bg-white dark:bg-gray-800/50 p-2 rounded-2xl border border-gray-100 dark:border-gray-700/50 shadow-sm hover:shadow-md transition-shadow">
+            <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-sm shrink-0 shadow-md ${
               role === 'SUPERADMIN' 
                 ? 'bg-gradient-to-tr from-amber-500 to-indigo-600 shadow-amber-500/20 text-white font-bold' 
                 : 'bg-gradient-to-tr from-blue-600 to-indigo-600 shadow-blue-500/20 text-white font-semibold'
@@ -207,11 +207,11 @@ export default function AppLayout({ children, role, email, name, department, pen
               {name ? name.charAt(0).toUpperCase() : email ? email.charAt(0).toUpperCase() : 'U'}
             </div>
             <div className="flex-1 min-w-0 overflow-hidden flex flex-col justify-center">
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate" title={name || email || ""}>
+              <p className="text-[13px] font-semibold text-gray-900 dark:text-gray-100 truncate leading-tight" title={name || email || ""}>
                 {name || email || "Foydalanuvchi"}
               </p>
               <p
-                className={`text-[11px] font-medium truncate mt-0.5 ${role === 'SUPERADMIN' ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400'}`}
+                className={`text-[11px] font-medium truncate mt-0.5 leading-tight ${role === 'SUPERADMIN' ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400'}`}
                 title={
                   role === 'SUPERADMIN'
                     ? t('roleSuperAdmin')
@@ -229,7 +229,7 @@ export default function AppLayout({ children, role, email, name, department, pen
               </p>
             </div>
             <form action={logout}>
-              <button className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition-all cursor-pointer" title={t('logout')}>
+              <button className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition-all cursor-pointer shrink-0" title={t('logout')}>
                 <LogOut className="w-4 h-4" />
               </button>
             </form>
